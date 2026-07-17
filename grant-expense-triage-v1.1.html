@@ -1,0 +1,2857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Grant Expense Triage — Hermanos de la Calle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+  if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+</script>
+<style>
+  :root{
+    --paper:      #ECE6D8;
+    --paper-dim:  #E2DBC8;
+    --ink:        #26302B;
+    --ink-soft:   #5B6459;
+    --ledger:     #2F4F3E;
+    --ledger-dk:  #223B2E;
+    --flag:       #A63D2F;
+    --flag-bg:    #F4E2DC;
+    --confirm:    #3E6B52;
+    --confirm-bg: #E3EAE0;
+    --gold:       #A9812E;
+    --rule:       #C9BFA3;
+    --cell-bg:    #F7F3E8;
+    --head-bg:    #DCD4BC;
+    --radius: 3px;
+  }
+
+  *{ box-sizing: border-box; }
+
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size:15px;
+    line-height:1.5;
+  }
+
+  .sheet{
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 40px 32px 80px;
+  }
+
+  header.masthead{
+    display:flex;
+    align-items:flex-end;
+    justify-content:space-between;
+    border-bottom: 3px double var(--ink);
+    padding-bottom: 14px;
+    margin-bottom: 20px;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+  .masthead-title{
+    font-family:'Special Elite', monospace;
+    font-size: 27px;
+    letter-spacing: 0.5px;
+    color: var(--ledger-dk);
+  }
+  .masthead-sub{
+    font-size: 12.5px;
+    color: var(--ink-soft);
+    margin-top: 4px;
+    letter-spacing: 0.3px;
+  }
+  .stamp{
+    font-family:'Special Elite', monospace;
+    font-size: 11px;
+    border: 2px solid var(--flag);
+    color: var(--flag);
+    padding: 6px 10px;
+    transform: rotate(-3deg);
+    letter-spacing: 1.5px;
+    white-space: nowrap;
+    border-radius: 2px;
+  }
+
+  .meta-row{
+    display:flex;
+    gap:22px;
+    align-items:center;
+    flex-wrap:wrap;
+    margin-bottom: 26px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .meta-field{ display:flex; align-items:center; gap:6px; }
+  .meta-field label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--ink-soft);
+  }
+  .meta-field input{
+    border:1px solid var(--rule);
+    border-radius: var(--radius);
+    background: var(--cell-bg);
+    padding: 6px 8px;
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size: 13px;
+    color: var(--ink);
+    width: 130px;
+  }
+  /* -------- Grant selector bar -------- */
+  .grant-bar{
+    display:flex;
+    gap:14px;
+    align-items:center;
+    flex-wrap:wrap;
+    margin-bottom: 18px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .grant-bar .meta-field select{
+    border:1px solid var(--rule);
+    border-radius: var(--radius);
+    background: var(--cell-bg);
+    padding: 6px 8px;
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size: 13px;
+    color: var(--ink);
+    min-width: 220px;
+  }
+  .grant-bar .spacer{ flex:1 1 auto; }
+
+  .block{ margin-bottom: 30px; }
+  .block-head{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .block-head h2{
+    font-family:'Special Elite', monospace;
+    font-size: 15px;
+    color: var(--ledger-dk);
+    margin:0;
+    letter-spacing: 0.3px;
+  }
+  .block-head .sub{ font-size: 12px; color: var(--ink-soft); margin-top:2px; }
+  .subhead{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--ink-soft);
+    margin: 20px 0 8px;
+  }
+  .hint-link{
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size: 11.5px;
+    color: var(--ink-soft);
+    text-decoration: underline dotted;
+    cursor:pointer;
+    background:none;
+    border:none;
+    padding:0;
+  }
+  .hint-link:hover{ color: var(--ledger); }
+
+  .grid-wrap{
+    overflow-x: auto;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    background: var(--cell-bg);
+  }
+
+  table.grid{
+    width:100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    table-layout: fixed;
+  }
+  table.grid col.col-num{ width: 36px; }
+  table.grid col.col-remove{ width: 34px; }
+
+  table.grid thead th{
+    background: var(--head-bg);
+    color: var(--ledger-dk);
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 2px solid var(--ledger);
+    border-right: 1px solid var(--rule);
+    position: sticky;
+    top: 0;
+  }
+  table.grid thead th.col-num, table.grid thead th.col-remove{ border-right: 1px solid var(--rule); }
+
+  table.grid tbody td{
+    border-right: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+    padding: 0;
+  }
+  table.grid tbody td.rownum{
+    text-align:center;
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--ink-soft);
+    background: var(--head-bg);
+    user-select:none;
+  }
+  table.grid tbody tr:nth-child(even) td:not(.rownum){ background: #F1EBDA; }
+
+  table.grid tbody input, table.grid tbody select{
+    width:100%;
+    border: none;
+    background: transparent;
+    padding: 8px 10px;
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size: 13px;
+    color: var(--ink);
+  }
+  table.grid tbody input:focus, table.grid tbody select:focus{
+    outline: 2px solid var(--gold);
+    outline-offset: -2px;
+    background: #FFFDF6;
+  }
+  table.grid tbody input::placeholder{ color: #A79D82; font-style: italic; }
+
+  td.col-remove{ text-align:center; }
+  .row-remove{
+    background: transparent;
+    border: none;
+    color: var(--ink-soft);
+    cursor:pointer;
+    font-size: 15px;
+    line-height:1;
+    padding: 6px;
+  }
+  .row-remove:hover{ color: var(--flag); }
+
+  .add-row-btn{
+    display:block;
+    width:100%;
+    text-align:left;
+    background: var(--paper-dim);
+    border: none;
+    border-top: 1px solid var(--rule);
+    color: var(--ink-soft);
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 12px;
+    padding: 9px 12px;
+    cursor:pointer;
+  }
+  .add-row-btn:hover{ background: var(--rule); color: var(--ink); }
+
+  .controls{
+    display:flex;
+    align-items:center;
+    gap: 14px;
+    margin: 24px 0 6px;
+    flex-wrap: wrap;
+  }
+  button.run{
+    font-family:'Special Elite', monospace;
+    font-size: 14px;
+    letter-spacing: 0.5px;
+    background: var(--ledger);
+    color: #F4EFE2;
+    border: none;
+    padding: 12px 22px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: background .15s ease;
+  }
+  button.run:hover{ background: var(--ledger-dk); }
+  button.ghost{
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size: 12.5px;
+    background: transparent;
+    color: var(--ink-soft);
+    border: 1px solid var(--rule);
+    padding: 10px 14px;
+    border-radius: var(--radius);
+    cursor:pointer;
+  }
+  button.ghost:hover{ border-color: var(--ledger); color: var(--ledger-dk); }
+  .status-line{ font-size: 12px; color: var(--ink-soft); font-style: italic; }
+  button.run:disabled, button.ghost:disabled{ opacity: 0.5; cursor: default; }
+
+  section.results{ margin-top: 34px; }
+  .results-heading{
+    display:flex;
+    align-items:baseline;
+    gap: 12px;
+    border-top: 1px solid var(--rule);
+    padding-top: 18px;
+    margin-bottom: 14px;
+    flex-wrap:wrap;
+  }
+  .results-heading h2{
+    font-family:'Special Elite', monospace;
+    font-size: 16px;
+    color: var(--ledger-dk);
+    margin:0;
+  }
+  .results-heading .count{ font-size: 12px; color: var(--ink-soft); }
+  .results-heading .sub{ font-size: 12px; color: var(--ink-soft); width:100%; margin-top:-6px; }
+
+  table.ledger{
+    width:100%;
+    border-collapse: collapse;
+    background: #F7F3E8;
+    font-size: 13px;
+  }
+  table.ledger thead th{
+    text-align:left;
+    font-family:'Special Elite', monospace;
+    font-size: 11px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--paper);
+    background: var(--ledger);
+    padding: 9px 10px;
+  }
+  table.ledger tbody td{
+    padding: 10px 10px;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+  }
+  table.ledger tbody tr:nth-child(even){ background: #F1EBDA; }
+  table.ledger tbody tr.flagged{ box-shadow: inset 4px 0 0 var(--flag); }
+  table.ledger tbody tr.clear{ box-shadow: inset 4px 0 0 var(--confirm); }
+  table.ledger tbody tr.excluded-row-inline{ opacity:0.55; }
+
+  td.col-entry{ max-width: 220px; color: var(--ink-soft); font-size:12.5px; }
+  td.col-cat{ font-weight:600; }
+  td.col-note{ max-width: 280px; }
+  td.col-followup{ max-width: 230px; font-style: italic; color: var(--ink-soft); }
+
+  .badge{
+    display:inline-block;
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 2px;
+    font-weight:600;
+    letter-spacing:0.3px;
+  }
+  .badge.high{ background: var(--confirm-bg); color: var(--confirm); }
+  .badge.low{ background: var(--flag-bg); color: var(--flag); }
+
+  .doctype-badge{
+    display:inline-block;
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 10px;
+    padding: 2px 6px;
+    border: 1px solid var(--rule);
+    border-radius: 2px;
+    color: var(--ink-soft);
+    letter-spacing: 0.2px;
+    margin-bottom: 4px;
+    white-space: nowrap;
+  }
+  .shared-note{ font-size: 11px; color: var(--ink-soft); font-style: italic; margin-top: 4px; }
+
+  .queue{ margin-top: 36px; }
+  .queue h2{
+    font-family:'Special Elite', monospace;
+    font-size: 16px;
+    color: var(--flag);
+    border-bottom: 1px dashed var(--flag);
+    padding-bottom: 8px;
+    margin-bottom: 4px;
+  }
+  .queue.amber h2{ color: var(--gold); border-bottom-color: var(--gold); }
+  .queue .queue-sub{ font-size:12px; color: var(--ink-soft); margin-bottom:16px; }
+
+  .ticket{
+    background: #F7F3E8;
+    border: 1px solid var(--rule);
+    border-left: 4px solid var(--flag);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    gap: 14px;
+  }
+  .ticket-body{ flex:1; }
+  .ticket-tag{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 10.5px;
+    color: var(--flag);
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+  }
+  .ticket-q{ font-size: 13.5px; color: var(--ink); }
+  .ticket-copy{
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size: 11px;
+    background: transparent;
+    border: 1px solid var(--rule);
+    color: var(--ink-soft);
+    padding: 6px 10px;
+    border-radius: var(--radius);
+    cursor:pointer;
+    white-space:nowrap;
+  }
+  .ticket-copy:hover{ border-color: var(--flag); color: var(--flag); }
+
+  .empty-note{ font-size: 13px; color: var(--ink-soft); font-style: italic; padding: 10px 0; }
+
+  footer.legend{
+    margin-top: 40px;
+    padding-top: 14px;
+    border-top: 1px solid var(--rule);
+    font-size: 11.5px;
+    color: var(--ink-soft);
+  }
+  footer.legend p{ margin: 0 0 8px; }
+  footer.legend p:last-child{ margin-bottom:0; }
+
+  /* -------- Upload dropzone -------- */
+  .dropzone{
+    border: 2px dashed var(--rule);
+    border-radius: var(--radius);
+    background: var(--cell-bg);
+    padding: 22px 18px;
+    text-align: center;
+    margin-bottom: 8px;
+    cursor: pointer;
+    transition: border-color .15s ease, background .15s ease;
+  }
+  .dropzone.drag-over{
+    border-color: var(--gold);
+    background: #FBF6E6;
+  }
+  .dropzone-title{
+    font-family:'Special Elite', monospace;
+    font-size: 13.5px;
+    color: var(--ledger-dk);
+    margin-bottom: 4px;
+  }
+  .dropzone-sub{
+    font-size: 11.5px;
+    color: var(--ink-soft);
+  }
+  .dropzone input[type="file"]{ display:none; }
+
+  .warning-note{
+    font-size: 11.5px;
+    color: var(--flag);
+    font-style: italic;
+    margin: 6px 0 14px;
+  }
+
+  .file-card-list{ margin-bottom: 10px; }
+  .file-card{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    background: var(--cell-bg);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    padding: 8px 12px;
+    margin-bottom: 6px;
+    font-size: 12.5px;
+    gap: 10px;
+  }
+  .file-card .fname{ font-family:'IBM Plex Mono', monospace; color: var(--ledger-dk); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .file-card .fstatus{ color: var(--ink-soft); font-style: italic; white-space:nowrap; }
+  .file-card .fremove{ background:none; border:none; color: var(--ink-soft); cursor:pointer; font-size: 15px; flex-shrink:0; }
+  .file-card .fremove:hover{ color: var(--flag); }
+
+  /* -------- Column mapping modal -------- */
+  .modal-overlay{
+    position: fixed;
+    inset: 0;
+    background: rgba(38,48,43,0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 20px;
+  }
+  .modal-box{
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    max-width: 640px;
+    width: 100%;
+    max-height: 85vh;
+    overflow-y: auto;
+    padding: 26px 26px 22px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.25);
+  }
+  .modal-box h3{
+    font-family:'Special Elite', monospace;
+    font-size: 16px;
+    color: var(--ledger-dk);
+    margin: 0 0 4px;
+  }
+  .modal-sub{
+    font-size: 12px;
+    color: var(--ink-soft);
+    margin-bottom: 18px;
+  }
+  .map-row{
+    display:flex;
+    align-items:center;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .map-row label{
+    width: 150px;
+    flex-shrink:0;
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--ink);
+  }
+  .map-row select{
+    flex:1;
+    padding: 7px 8px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    background: var(--cell-bg);
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .map-preview{
+    margin-top: 18px;
+    border-top: 1px solid var(--rule);
+    padding-top: 14px;
+  }
+  .map-preview-title{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    color: var(--ink-soft);
+    margin-bottom: 8px;
+  }
+  table.preview-table{
+    width:100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  table.preview-table th{
+    background: var(--head-bg);
+    text-align:left;
+    padding: 6px 8px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 10.5px;
+    text-transform: uppercase;
+  }
+  table.preview-table td{
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--rule);
+    color: var(--ink-soft);
+  }
+  .modal-actions{
+    display:flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 22px;
+  }
+  .map-note{
+    font-size: 11px;
+    color: var(--ink-soft);
+    font-style: italic;
+    margin-top: 10px;
+  }
+  .modal-box.grant-modal-box{ max-width: 780px; }
+  .modal-box.grant-modal-box .map-row label{ width: 130px; }
+  .modal-box.grant-modal-box .map-row input{
+    flex:1;
+    padding: 7px 8px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    background: var(--cell-bg);
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .modal-box.grant-modal-box .grid-wrap{ margin-bottom: 4px; }
+
+  /* -------- Reconciliation -------- */
+  table.recon{
+    width:100%;
+    border-collapse: collapse;
+    background: #F7F3E8;
+    font-size: 13px;
+  }
+  table.recon thead th{
+    text-align:left;
+    font-family:'Special Elite', monospace;
+    font-size: 11px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--paper);
+    background: var(--ledger);
+    padding: 9px 10px;
+  }
+  table.recon tbody td{
+    padding: 12px 10px;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+  }
+  table.recon tbody tr:nth-child(even){ background: #F1EBDA; }
+  td.recon-cat{ font-weight:600; }
+  td.recon-amt{ font-family:'IBM Plex Mono', monospace; text-align:right; white-space:nowrap; }
+  td.recon-gap.pos{ color: var(--flag); font-weight:600; }
+  td.recon-gap.zero{ color: var(--confirm); font-weight:600; }
+
+  .status-pill{
+    display:inline-block;
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 10.5px;
+    padding: 3px 8px;
+    border-radius: 2px;
+    font-weight:600;
+    letter-spacing:0.3px;
+    white-space:nowrap;
+  }
+  .status-pill.matched{ background: var(--confirm-bg); color: var(--confirm); }
+  .status-pill.gap{ background: var(--flag-bg); color: var(--flag); }
+  .status-pill.verify{ background: var(--paper-dim); color: var(--gold); border:1px solid var(--gold); }
+
+  .stage-track{ display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:8px; }
+  .stage-btn{
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size: 10.5px;
+    background: transparent;
+    border: 1px solid var(--rule);
+    color: var(--ink-soft);
+    padding: 4px 9px;
+    border-radius: var(--radius);
+    cursor:pointer;
+    white-space:nowrap;
+  }
+  .stage-btn:hover:not(:disabled){ border-color: var(--ledger); color: var(--ledger-dk); }
+  .stage-btn:disabled{ opacity:.35; cursor:default; }
+  .stage-label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    padding: 3px 7px;
+    border-radius: 2px;
+    white-space:nowrap;
+  }
+  .stage-label.pending{ background: var(--paper-dim); color: var(--ink-soft); }
+  .stage-label.approved{ background: #F2E7C8; color: var(--gold); }
+  .stage-label.narrative_drafted{ background: #E4E9E2; color: var(--ledger); }
+  .stage-label.signed_off{ background: var(--confirm-bg); color: var(--confirm); }
+
+  /* -------- Ambiguous queue cards -------- */
+  .ambig-card{
+    background: #F7F3E8;
+    border: 1px solid var(--rule);
+    border-left: 4px solid var(--gold);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    margin-bottom: 10px;
+  }
+  .ambig-card .a-tag{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 10.5px;
+    color: var(--gold);
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+  }
+  .ambig-card .a-reason{ font-size: 13px; color: var(--ink); margin-bottom: 10px; }
+  .ambig-card .a-actions{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .ambig-card select{
+    padding: 6px 8px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    background: var(--cell-bg);
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size: 12.5px;
+    color: var(--ink);
+  }
+
+  /* -------- Excluded bin -------- */
+  .excluded-bin{ margin-top: 30px; }
+  .excluded-bin summary{
+    cursor:pointer;
+    font-family:'Special Elite', monospace;
+    font-size: 14px;
+    color: var(--ink-soft);
+    padding: 10px 0;
+    list-style:none;
+  }
+  .excluded-bin summary::-webkit-details-marker{ display:none; }
+  .excluded-bin summary:before{ content:'▸  '; }
+  .excluded-bin[open] summary:before{ content:'▾  '; }
+  .excluded-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--rule);
+    font-size: 12.5px;
+    background: #F7F3E8;
+    gap: 10px;
+  }
+  .excluded-row .e-desc{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .excluded-row .e-reason{ color: var(--ink-soft); font-style: italic; font-size: 11.5px; }
+  .restore-btn{
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size: 11px;
+    background: transparent;
+    border: 1px solid var(--rule);
+    color: var(--ink-soft);
+    padding: 5px 9px;
+    border-radius: var(--radius);
+    cursor:pointer;
+    white-space:nowrap;
+  }
+  .restore-btn:hover{ border-color: var(--confirm); color: var(--confirm); }
+
+  .excluded-row.pii-blocked {
+    border-left: 4px solid var(--flag);
+    background: var(--flag-bg);
+  }
+  .excluded-row.pii-blocked .e-reason {
+    color: var(--flag);
+    font-weight: 600;
+    font-style: normal;
+  }
+
+  /* -------- Narrative drafts -------- */
+  .narrative-card{
+    background: #F7F3E8;
+    border: 1px solid var(--rule);
+    border-left: 4px solid var(--ledger);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    margin-bottom: 12px;
+  }
+  .narrative-card h4{
+    font-family:'Special Elite', monospace;
+    font-size: 13.5px;
+    color: var(--ledger-dk);
+    margin: 0 0 8px;
+  }
+  .narrative-card textarea{
+    width:100%;
+    min-height: 64px;
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size: 13px;
+    color: var(--ink);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    padding: 10px;
+    background: #FFFDF6;
+    resize: vertical;
+  }
+  .narrative-actions{ display:flex; gap:10px; margin-top:10px; align-items:center; flex-wrap:wrap; }
+  .narrative-status{ font-size: 11.5px; color: var(--ink-soft); font-style: italic; }
+  .e-final{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 10.5px;
+    color: var(--flag);
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="sheet">
+
+  <header class="masthead">
+    <div>
+      <div class="masthead-title">Grant Expense Triage</div>
+      <div class="masthead-sub">Hermanos de la Calle — monthly close-out categorization &amp; reconciliation workbench · v1.1</div>
+    </div>
+    <div class="stamp">Flag before guessing</div>
+  </header>
+
+  <div class="grant-bar" id="grantBar">
+    <div class="meta-field">
+      <label>Grant</label>
+      <select id="grantSelector">
+        <option value="">— Select a grant —</option>
+      </select>
+    </div>
+    <button type="button" class="ghost" id="newGrantBtn">New Grant</button>
+    <button type="button" class="ghost" id="editGrantBtn" disabled>Edit Grant</button>
+    <button type="button" class="ghost" id="deleteGrantBtn" disabled>Delete Grant</button>
+    <span class="spacer"></span>
+    <button type="button" class="ghost" id="exportProfilesBtn">Export profiles (JSON)</button>
+    <button type="button" class="ghost" id="importProfilesBtn">Import profiles</button>
+    <input type="file" id="importProfilesInput" accept=".json" style="display:none;">
+  </div>
+
+  <div class="meta-row">
+    <div class="meta-field">
+      <label>Invoice #</label>
+      <input type="text" id="metaInvoice" placeholder="">
+    </div>
+    <div class="meta-field">
+      <label>Period</label>
+      <input type="text" id="metaPeriod" placeholder="">
+    </div>
+    <div class="meta-field" id="programCodeField" style="display:none;">
+      <label>Program</label>
+      <input type="text" id="metaProgramCode" readonly>
+    </div>
+  </div>
+
+  <div class="block">
+    <div class="block-head">
+      <div>
+        <h2>1. Source documents</h2>
+        <div class="sub">Three ways to bring in documents. Leave a cell blank if you don't know it — the tool will flag it.</div>
+      </div>
+    </div>
+
+    <div class="subhead">1a. Upload files — CSV/Excel rows, or scanned receipts/paystubs (PDF, image)</div>
+    <div class="dropzone" id="dropzone">
+      <div class="dropzone-title">📂 Drop files here, or click to browse</div>
+      <div class="dropzone-sub">CSV/Excel rows go through column mapping below. PDF/JPG/PNG files are read directly by Claude and added as pending documents.</div>
+      <input type="file" id="fileInput" accept=".csv,.xlsx,.xls,.pdf,.png,.jpg,.jpeg,.webp" multiple>
+    </div>
+    <div class="warning-note">⚠️ PDF files are automatically screened for client roster data before processing. Scanned images (JPG/PNG) cannot be screened locally — if an image contains client names, HMIS IDs, or other protected information, do not upload it. Use the manual entry rows below instead, or photograph only the financial portion of the document.</div>
+    <div class="file-card-list" id="fileCardList"></div>
+
+    <div class="subhead">1b. Staff pay entries (shared-source, split by roster rule)</div>
+    <div class="grid-wrap">
+      <table class="grid" id="payTable">
+        <colgroup>
+          <col class="col-num">
+          <col style="width:22%">
+          <col style="width:20%">
+          <col>
+          <col class="col-remove">
+        </colgroup>
+        <thead>
+          <tr>
+            <th class="col-num">#</th>
+            <th>Staff first name</th>
+            <th>Gross amount ($)</th>
+            <th>Pay period end date</th>
+            <th class="col-remove"></th>
+          </tr>
+        </thead>
+        <tbody id="payBody"></tbody>
+      </table>
+      <button type="button" class="add-row-btn" id="addPayRow">+ add pay entry</button>
+    </div>
+
+    <div class="subhead">1c. Flat expense entries (receipts, tickets, bills — one category each)</div>
+    <div class="grid-wrap">
+      <table class="grid" id="entriesTable">
+        <colgroup>
+          <col class="col-num">
+          <col style="width:14%">
+          <col style="width:10%">
+          <col style="width:11%">
+          <col>
+          <col style="width:12%">
+          <col class="col-remove">
+        </colgroup>
+        <thead>
+          <tr>
+            <th class="col-num">#</th>
+            <th>Vendor</th>
+            <th>Amount</th>
+            <th>Date</th>
+            <th>Description / purpose</th>
+            <th>Client ref (optional, your notes only — never sent to the API)</th>
+            <th class="col-remove"></th>
+          </tr>
+        </thead>
+        <tbody id="entriesBody"></tbody>
+      </table>
+      <button type="button" class="add-row-btn" id="addEntryRow">+ add expense row</button>
+    </div>
+
+  </div>
+
+  
+<div class="block">
+    <div class="block-head">
+      <div>
+        <h2>2. Budget category definitions &amp; stated totals</h2>
+        <div class="sub">One category per row. "Stated total" is this month's amount from the cover invoice — it changes every invoice, so it is never carried over: selecting a grant fills the category names and definitions (the grant's permanent rules) and leaves every total blank for you to enter fresh. <button type="button" class="hint-link" id="saveToProfileBtn">Save changes to profile</button></div>
+      </div>
+    </div>
+    <div class="grid-wrap">
+      <table class="grid" id="defsTable">
+        <colgroup>
+          <col class="col-num">
+          <col style="width:20%">
+          <col>
+          <col style="width:14%">
+          <col class="col-remove">
+        </colgroup>
+        <thead>
+          <tr>
+            <th class="col-num">#</th>
+            <th>Category name</th>
+            <th>Definition</th>
+            <th>Stated total ($)</th>
+            <th class="col-remove"></th>
+          </tr>
+        </thead>
+        <tbody id="defsBody"></tbody>
+      </table>
+      <button type="button" class="add-row-btn" id="addDefRow">+ add category row</button>
+    </div>
+  </div>
+
+  <div class="block">
+    <div class="block-head">
+      <div>
+        <h2>3. Staff allocation rules</h2>
+        <div class="sub">One row per staff member whose time is split across categories by a fixed percentage each pay period. Splits format: <code>Category:percent:program</code> — e.g. <code>Case Management:30:LA, HMIS Personnel:55:LA, Admin:15:LA</code>. The program code (LA, Hotel, etc.) identifies which grant each allocation belongs to — only allocations matching this invoice's grant are counted. If no program code is given, it defaults to the active grant. Category names must match the grant profile's categories (case-insensitive).</div>
+      </div>
+    </div>
+    <div class="grid-wrap">
+      <table class="grid" id="rosterTable">
+        <colgroup>
+          <col class="col-num">
+          <col style="width:18%">
+          <col style="width:18%">
+          <col>
+          <col class="col-remove">
+        </colgroup>
+        <thead>
+          <tr>
+            <th class="col-num">#</th>
+            <th>Staff first name</th>
+            <th>Role</th>
+            <th>Category splits</th>
+            <th class="col-remove"></th>
+          </tr>
+        </thead>
+        <tbody id="rosterBody"></tbody>
+      </table>
+      <button type="button" class="add-row-btn" id="addRosterRow">+ add staff row</button>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="run" id="runBtn">Process documents</button>
+    <button class="ghost" id="clearBtn">Clear all</button>
+    <span class="status-line" id="statusLine"></span>
+  </div>
+
+  <section class="results" id="reconSection" style="display:none;">
+    <div class="results-heading">
+      <h2>Reconciliation</h2>
+      <span class="count" id="reconCount"></span>
+      <div class="sub">Stated total (from the cover invoice) vs. traced total (sum of non-excluded documents tagged to that category).</div>
+    </div>
+    <table class="recon">
+      <thead>
+        <tr>
+          <th style="width:18%">Category</th>
+          <th style="width:11%">Stated</th>
+          <th style="width:11%">Traced</th>
+          <th style="width:11%">Gap</th>
+          <th style="width:12%">Status</th>
+          <th>Workflow stage</th>
+        </tr>
+      </thead>
+      <tbody id="reconBody"></tbody>
+    </table>
+  </section>
+
+  <section class="results" id="resultsSection" style="display:none;">
+    <div class="results-heading">
+      <h2>Document ledger</h2>
+      <span class="count" id="resultsCount"></span>
+    </div>
+    <table class="ledger">
+      <thead>
+        <tr>
+          <th style="width:22%">Document</th>
+          <th style="width:20%">Category / allocation</th>
+          <th style="width:9%">Confidence</th>
+          <th style="width:26%">Note</th>
+          <th style="width:23%">Follow-up question</th>
+        </tr>
+      </thead>
+      <tbody id="resultsBody"></tbody>
+    </table>
+  </section>
+
+  <section class="queue amber" id="ambigSection" style="display:none;">
+    <h2>Ambiguous document queue</h2>
+    <div class="queue-sub">Claude couldn't confidently classify these — pick a category, or resolve the underlying issue (e.g. add the staff member to the roster) and re-run.</div>
+    <div id="ambigBody"></div>
+  </section>
+
+  <section class="queue" id="queueSection" style="display:none;">
+    <h2>Follow-up queue</h2>
+    <div class="queue-sub">Flagged entries only — ready to paste into an email or message to whoever submitted the expense.</div>
+    <div id="queueBody"></div>
+  </section>
+
+  <details class="excluded-bin" id="excludedBin" style="display:none;">
+    <summary>Excluded / noise bin (<span id="excludedCount">0</span>) — auto-detected, not counted in any category</summary>
+    <div id="excludedBody"></div>
+  </details>
+
+  <section class="results" id="narrativeSection" style="display:none;">
+    <div class="results-heading">
+      <h2>Narrative drafts</h2>
+      <span class="count"></span>
+      <div class="sub">Auto-drafted once a category is approved. Edit freely, then sign off to lock it in for submission.</div>
+    </div>
+    <div id="narrativeBody"></div>
+  </section>
+
+  <footer class="legend">
+    <p>Categorization and document reading are done by Claude, instructed to act as a skeptical compliance reviewer: it only marks High confidence when a category definition clearly and unambiguously covers the document, and defaults to flagging anything ambiguous, vague, recurring-noise, or multi-category rather than guessing. Staff pay is never split by the AI — dollar splits come from the fixed percentage rule you set per staff member in section 2, applied locally.</p>
+    <p>Missing fields and unresolved staff-roster matches are caught locally, before any API call. No category is marked signed off without an explicit human approval, review of the draft narrative, and a separate sign-off click — nothing leaves this tool automatically.</p>
+    <p>Privacy: the client-ref column in section 3b is for your own bookkeeping only and is never included in any API request. Uploaded files are screened locally for client roster patterns (names + Client IDs + dates) before anything is sent — matches are blocked and never leave this tool. Only grant profiles (category names/definitions and staff split rules — no client data) persist to storage between visits; everything else in this workbench (documents, entries, processing results) clears when you close the tab or click "Clear all."</p>
+  </footer>
+
+</div>
+
+<div class="modal-overlay" id="mapModal" style="display:none;">
+  <div class="modal-box">
+    <h3>Match your columns</h3>
+    <div class="modal-sub">We guessed which column is which based on your file's headers. Fix any that look wrong, then import.</div>
+
+    <div class="map-row">
+      <label>Vendor</label>
+      <select id="mapVendor"></select>
+    </div>
+    <div class="map-row">
+      <label>Amount</label>
+      <select id="mapAmount"></select>
+    </div>
+    <div class="map-row">
+      <label>Date</label>
+      <select id="mapDate"></select>
+    </div>
+    <div class="map-row">
+      <label>Description / purpose</label>
+      <select id="mapPurpose"></select>
+    </div>
+
+    <div class="map-preview">
+      <div class="map-preview-title">Preview — first rows from your file</div>
+      <table class="preview-table" id="previewTable"></table>
+    </div>
+
+    <div class="map-note" id="mapRowCount"></div>
+
+    <div class="modal-actions">
+      <button class="ghost" id="mapCancel">Cancel</button>
+      <button class="run" id="mapConfirm">Import rows</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="grantModal" style="display:none;">
+  <div class="modal-box grant-modal-box">
+    <h3 id="grantModalTitle">New grant profile</h3>
+    <div class="modal-sub">Define this grant's budget categories and staff roster. These become the defaults every time this grant is selected above.</div>
+
+    <div class="map-row">
+      <label>Grant name</label>
+      <input type="text" id="gmName" placeholder="e.g. Love Attack — HUD CoC">
+    </div>
+    <div class="map-row">
+      <label>Program code</label>
+      <input type="text" id="gmProgramCode" placeholder="e.g. LA">
+    </div>
+    <div class="map-row">
+      <label>Funder</label>
+      <input type="text" id="gmFunder" placeholder="e.g. Miami-Dade Homeless Trust">
+    </div>
+
+    <div class="subhead">Budget categories</div>
+    <div class="grid-wrap">
+      <table class="grid" id="gmCatTable">
+        <colgroup>
+          <col class="col-num">
+          <col style="width:24%">
+          <col>
+          <col style="width:16%">
+          <col class="col-remove">
+        </colgroup>
+        <thead>
+          <tr>
+            <th class="col-num">#</th>
+            <th>Category name</th>
+            <th>Definition</th>
+            <th>Default total ($)</th>
+            <th class="col-remove"></th>
+          </tr>
+        </thead>
+        <tbody id="gmCatBody"></tbody>
+      </table>
+      <button type="button" class="add-row-btn" id="gmAddCatRow">+ add category</button>
+    </div>
+
+    <div class="subhead">Staff roster</div>
+    <div class="grid-wrap">
+      <table class="grid" id="gmStaffTable">
+        <colgroup>
+          <col class="col-num">
+          <col style="width:18%">
+          <col style="width:18%">
+          <col>
+          <col class="col-remove">
+        </colgroup>
+        <thead>
+          <tr>
+            <th class="col-num">#</th>
+            <th>Staff first name</th>
+            <th>Role</th>
+            <th>Category splits</th>
+            <th class="col-remove"></th>
+          </tr>
+        </thead>
+        <tbody id="gmStaffBody"></tbody>
+      </table>
+      <button type="button" class="add-row-btn" id="gmAddStaffRow">+ add staff</button>
+    </div>
+
+    <div class="map-note">Splits format: <code>Category:percent:program</code> — e.g. <code>Case Management:30:LA, CM:25:Hotel</code>.</div>
+
+    <div class="modal-actions">
+      <button class="ghost" id="gmCancel">Cancel</button>
+      <button class="run" id="gmSave">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+
+  const EMPTYISH = /^(no notes?|n\/?a|none|unknown|unclear|-|—)$/i;
+
+  // ---------- Grid building ----------
+
+  function renumber(tbody){
+    tbody.querySelectorAll('tr').forEach((tr, i) => {
+      tr.querySelector('.rownum').textContent = i + 1;
+    });
+  }
+
+  function escAttr(s){
+    return (s || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;');
+  }
+  function esc(s){
+    return (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function joinList(arr){
+    if(arr.length === 1) return arr[0];
+    return arr.slice(0,-1).join(', ') + ' and ' + arr[arr.length-1];
+  }
+  function round2(n){ return Math.round((n + Number.EPSILON) * 100) / 100; }
+  function fmtMoney(n){ return '$' + n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}); }
+  function parseMoney(s){
+    const n = parseFloat(String(s || '').replace(/[^0-9.\-]/g,''));
+    return isNaN(n) ? 0 : n;
+  }
+
+  function makeDefRow(vals){
+    vals = vals || ['','',''];
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="rownum"></td>
+      <td><input type="text" data-col="0" placeholder="e.g. Case Management" value="${escAttr(vals[0])}"></td>
+      <td><input type="text" data-col="1" placeholder="e.g. direct case management staff time" value="${escAttr(vals[1])}"></td>
+      <td><input type="text" data-col="2" placeholder="0.00" value="${escAttr(vals[2])}"></td>
+      <td class="col-remove"><button type="button" class="row-remove" title="remove row">×</button></td>
+    `;
+    return tr;
+  }
+
+  function makeRosterRow(vals){
+    vals = vals || ['','',''];
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="rownum"></td>
+      <td><input type="text" data-col="0" placeholder="e.g. Malena" value="${escAttr(vals[0])}"></td>
+      <td><input type="text" data-col="1" placeholder="e.g. Exec Director" value="${escAttr(vals[1])}"></td>
+      <td><input type="text" data-col="2" placeholder="Case Management:30, Admin:15" value="${escAttr(vals[2])}"></td>
+      <td class="col-remove"><button type="button" class="row-remove" title="remove row">×</button></td>
+    `;
+    return tr;
+  }
+
+  function makePayRow(vals){
+    vals = vals || ['','',''];
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="rownum"></td>
+      <td><input type="text" data-col="0" placeholder="Staff first name" value="${escAttr(vals[0])}"></td>
+      <td><input type="text" data-col="1" placeholder="0.00" value="${escAttr(vals[1])}"></td>
+      <td><input type="text" data-col="2" placeholder="YYYY-MM-DD" value="${escAttr(vals[2])}"></td>
+      <td class="col-remove"><button type="button" class="row-remove" title="remove row">×</button></td>
+    `;
+    return tr;
+  }
+
+  function makeEntryRow(vals){
+    vals = vals || ['','','','',''];
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="rownum"></td>
+      <td><input type="text" data-col="0" placeholder="Vendor" value="${escAttr(vals[0])}"></td>
+      <td><input type="text" data-col="1" placeholder="$0.00" value="${escAttr(vals[1])}"></td>
+      <td><input type="text" data-col="2" placeholder="YYYY-MM-DD" value="${escAttr(vals[2])}"></td>
+      <td><input type="text" data-col="3" placeholder="What was this for?" value="${escAttr(vals[3])}"></td>
+      <td><input type="text" data-col="4" placeholder="e.g. Client A (optional)" value="${escAttr(vals[4])}"></td>
+      <td class="col-remove"><button type="button" class="row-remove" title="remove row">×</button></td>
+    `;
+    return tr;
+  }
+
+  function addRow(tbody, factory, vals){
+    const tr = factory(vals);
+    tbody.appendChild(tr);
+    wireRow(tr, tbody, factory);
+    renumber(tbody);
+    return tr;
+  }
+
+  function wireRow(tr, tbody, factory){
+    tr.querySelector('.row-remove').addEventListener('click', () => {
+      if(tbody.querySelectorAll('tr').length <= 1) return;
+      tr.remove();
+      renumber(tbody);
+    });
+    tr.querySelectorAll('input').forEach(input => {
+      input.addEventListener('paste', (e) => handlePaste(e, tr, tbody, factory));
+    });
+  }
+
+  function handlePaste(e, tr, tbody, factory){
+    const text = (e.clipboardData || window.clipboardData).getData('text');
+    if(!text || (!text.includes('\n') && !text.includes('\t'))) return;
+    e.preventDefault();
+
+    const startCol = parseInt(e.target.dataset.col, 10);
+    const rows = text.replace(/\r/g,'').split('\n').filter((line, i, arr) => !(i === arr.length-1 && line === ''));
+    let currentTr = tr;
+
+    rows.forEach((line, r) => {
+      if(r > 0){
+        const allRows = Array.from(tbody.querySelectorAll('tr'));
+        const idx = allRows.indexOf(currentTr);
+        if(idx === allRows.length - 1){
+          currentTr = addRow(tbody, factory);
+        } else {
+          currentTr = allRows[idx + 1];
+        }
+      }
+      const cells = line.split('\t');
+      cells.forEach((val, c) => {
+        const col = startCol + c;
+        const input = currentTr.querySelector(`input[data-col="${col}"]`);
+        if(input) input.value = val.trim();
+      });
+    });
+  }
+
+  function initGrid(tbody, factory, initialCount){
+    for(let i=0;i<initialCount;i++) addRow(tbody, factory);
+  }
+
+  function loadRows(tbody, factory, data){
+    tbody.innerHTML = '';
+    data.forEach(vals => addRow(tbody, factory, vals));
+    addRow(tbody, factory);
+  }
+
+  const defsBody = document.getElementById('defsBody');
+  const rosterBody = document.getElementById('rosterBody');
+  const payBody = document.getElementById('payBody');
+  const entriesBody = document.getElementById('entriesBody');
+
+  initGrid(defsBody, makeDefRow, 4);
+  initGrid(rosterBody, makeRosterRow, 2);
+  initGrid(payBody, makePayRow, 2);
+  initGrid(entriesBody, makeEntryRow, 4);
+
+  document.getElementById('addDefRow').addEventListener('click', () => addRow(defsBody, makeDefRow));
+  document.getElementById('addRosterRow').addEventListener('click', () => addRow(rosterBody, makeRosterRow));
+  document.getElementById('addPayRow').addEventListener('click', () => addRow(payBody, makePayRow));
+  document.getElementById('addEntryRow').addEventListener('click', () => addRow(entriesBody, makeEntryRow));
+
+  // ---------- Grant profile library (persistent via window.storage) ----------
+
+  const DEFAULT_LOVE_ATTACK_PROFILE = {
+    id: "grant_la_default",
+    name: "Love Attack — HUD CoC",
+    programCode: "LA",
+    funder: "Miami-Dade Homeless Trust",
+    categories: [
+      { name: "Assistance with Moving Costs", definition: "one-time client relocation help — deposits, moving-related money orders, housing application fees", defaultTotal: 114.96 },
+      { name: "Case Management", definition: "direct case management staff time and related client support activities", defaultTotal: 8476.59 },
+      { name: "Food", definition: "food and meals for outreach/program clients — groceries, prepared meals, delivery", defaultTotal: 602.66 },
+      { name: "Housing Search / Counseling", definition: "staff time and costs for housing search assistance and housing counseling for clients", defaultTotal: 2645.21 },
+      { name: "Legal Services", definition: "legal assistance costs for clients", defaultTotal: 0 },
+      { name: "Outreach Services", definition: "street outreach staff time and direct outreach program costs", defaultTotal: 18658.40 },
+      { name: "Transportation", definition: "travel costs — client relocation tickets, staff mileage, rideshare, transit tied to program or client travel", defaultTotal: 5325.06 },
+      { name: "Utility Deposits", definition: "utility account deposits and payments for client housing units", defaultTotal: 551.50 },
+      { name: "Operating Costs", definition: "office rent, phone/internet, insurance, office supplies — general operating overhead", defaultTotal: 3075.39 },
+      { name: "HMIS Personnel", definition: "staff time spent on HMIS data entry and system administration", defaultTotal: 4754.57 },
+      { name: "HMIS Equipment", definition: "hardware or software purchases for the HMIS system", defaultTotal: 0 },
+      { name: "Admin", definition: "general administrative staff time and organizational overhead not tied to direct service delivery", defaultTotal: 4642.07 }
+    ],
+    staffRoster: [
+      { name: "Malena", role: "Executive Director", splits: "Case Management:30:LA, HMIS Personnel:55:LA, Admin:15:LA" },
+      { name: "Emma", role: "Case Manager", splits: "Case Management:50:LA" },
+      { name: "Olivia", role: "Case Manager", splits: "Case Management:25:LA" },
+      { name: "Agustina", role: "Case Manager", splits: "Case Management:50:LA, Housing Search / Counseling:25:LA, Admin:25:LA" },
+      { name: "Ricardo", role: "Housing Specialist", splits: "Housing Search / Counseling:25:LA, CM:25:Hotel, Housing:50:Hotel" },
+      { name: "Deasy", role: "Admin Support", splits: "Admin:50:LA" }
+    ],
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  };
+
+  let grantProfiles = [];
+  let editingGrantId = null;
+
+  function loadGrantProfiles(){
+    // Synchronous accessor over the in-memory cache — kept in sync with window.storage by persistGrantProfiles().
+    return grantProfiles;
+  }
+
+  // ---------- In-page dialogs (native alert/confirm are blocked in sandboxed artifact frames) ----------
+  function _buildDialog(message, buttons){
+    return new Promise(resolve => {
+      const overlay = document.createElement('div');
+      overlay.style.cssText = 'position:fixed;inset:0;background:rgba(30,26,20,0.45);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;';
+      const box = document.createElement('div');
+      box.style.cssText = 'background:var(--paper,#f7f3ea);border:1px solid var(--rule,#b8ab94);max-width:480px;width:100%;padding:20px 22px;box-shadow:0 8px 30px rgba(0,0,0,0.25);font-family:"IBM Plex Sans",sans-serif;';
+      const msg = document.createElement('div');
+      msg.style.cssText = 'font-size:13.5px;line-height:1.55;color:var(--ink,#2b2317);white-space:pre-wrap;margin-bottom:16px;';
+      msg.textContent = message;
+      const btnRow = document.createElement('div');
+      btnRow.style.cssText = 'display:flex;gap:10px;justify-content:flex-end;';
+      buttons.forEach(b => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = b.label;
+        btn.className = b.primary ? 'run' : 'ghost';
+        btn.addEventListener('click', () => { overlay.remove(); resolve(b.value); });
+        btnRow.appendChild(btn);
+      });
+      box.appendChild(msg); box.appendChild(btnRow);
+      overlay.appendChild(box);
+      document.body.appendChild(overlay);
+    });
+  }
+  function alertDialog(message){ return _buildDialog(String(message), [{label:'OK', value:true, primary:true}]); }
+  function confirmDialog(message, okLabel, cancelLabel){
+    return _buildDialog(String(message), [
+      {label: cancelLabel || 'Cancel', value:false, primary:false},
+      {label: okLabel || 'OK', value:true, primary:true}
+    ]);
+  }
+
+  // ---------- Layered persistence adapter ----------
+  // Tries the claude.ai artifact storage first; falls back to the browser's own
+  // localStorage (works when the tool runs as a published page or local file);
+  // if neither is available, runs in-memory and tells the user to use JSON export.
+  const persistence = {
+    mode: null, // 'artifact' | 'browser' | 'none'
+    async init(){
+      if(this.mode) return this.mode;
+      try{
+        if(window.storage && typeof window.storage.set === 'function'){
+          await window.storage.set('gt-probe', '1');
+          try{ await window.storage.delete('gt-probe'); }catch(e){}
+          this.mode = 'artifact';
+          return this.mode;
+        }
+      }catch(err){ console.log('Artifact storage unavailable:', err && err.message); }
+      try{
+        localStorage.setItem('gt-probe', '1');
+        localStorage.removeItem('gt-probe');
+        this.mode = 'browser';
+        return this.mode;
+      }catch(err){ console.log('localStorage unavailable:', err && err.message); }
+      this.mode = 'none';
+      return this.mode;
+    },
+    async get(key){
+      await this.init();
+      if(this.mode === 'artifact'){
+        const raw = await window.storage.get(key);
+        return raw && raw.value != null ? raw.value : null;
+      }
+      if(this.mode === 'browser'){
+        return localStorage.getItem(key);
+      }
+      return null;
+    },
+    async set(key, value){
+      await this.init();
+      if(this.mode === 'artifact'){ await window.storage.set(key, value); return true; }
+      if(this.mode === 'browser'){ localStorage.setItem(key, value); return true; }
+      return false;
+    },
+    label(){
+      if(this.mode === 'artifact') return 'saved to your Claude account (persists across sessions)';
+      if(this.mode === 'browser') return 'saved in this browser (persists on this device)';
+      return 'NOT being saved — this environment has no storage. Use "Export profiles (JSON)" to back up before closing';
+    }
+  };
+
+  let warnedNoStorage = false;
+  async function persistGrantProfiles(){
+    try{
+      const ok = await persistence.set('grant-profiles', JSON.stringify({ profiles: grantProfiles }));
+      if(!ok && !warnedNoStorage){
+        warnedNoStorage = true;
+        alertDialog('No storage is available in this environment, so grant profiles only live in this tab.\n\nUse "Export profiles (JSON)" to back them up before closing, and "Import profiles" to load them back next time.');
+      }
+    } catch(err){
+      console.error('Failed to save grant profiles', err);
+      if(!warnedNoStorage){
+        warnedNoStorage = true;
+        alertDialog('Saving to storage failed, so grant profiles may only live in this tab.\n\nUse "Export profiles (JSON)" to back them up before closing, and "Import profiles" to load them back next time.');
+      }
+    }
+  }
+
+  async function initGrantProfiles(){
+    let loaded = false;
+    try{
+      const raw = await persistence.get('grant-profiles');
+      if(raw){
+        const parsed = JSON.parse(raw);
+        if(parsed && Array.isArray(parsed.profiles) && parsed.profiles.length > 0){
+          grantProfiles = parsed.profiles;
+          loaded = true;
+        }
+      }
+    } catch(err){
+      // Key doesn't exist yet (first run) or read failed — will seed default below
+      console.log('No stored grant profiles found (first run or read error):', err);
+    }
+    if(!loaded){
+      grantProfiles = [DEFAULT_LOVE_ATTACK_PROFILE];
+      await persistGrantProfiles(); // seed storage on first run
+    }
+    populateGrantSelector();
+    const sl = document.getElementById('statusLine');
+    if(sl) sl.textContent = 'Grant profiles: ' + persistence.label() + '.';
+  }
+
+  function getActiveGrantProgramCode(){
+    const selector = document.getElementById('grantSelector');
+    if(!selector || !selector.value) return '';
+    const profiles = loadGrantProfiles();
+    const active = profiles.find(p => p.id === selector.value);
+    return active ? active.programCode : '';
+  }
+
+  function populateGrantSelector(){
+    const sel = document.getElementById('grantSelector');
+    const current = sel.value;
+    sel.innerHTML = '<option value="">— Select a grant —</option>' +
+      grantProfiles.map(p => `<option value="${escAttr(p.id)}">${esc(p.name)}</option>`).join('');
+    sel.value = grantProfiles.some(p => p.id === current) ? current : '';
+  }
+
+  function readRosterRaw(){
+    const out = [];
+    rosterBody.querySelectorAll('tr').forEach(tr => {
+      const inputs = tr.querySelectorAll('input');
+      const name = inputs[0].value.trim();
+      const role = inputs[1].value.trim();
+      const splits = inputs[2].value.trim();
+      if(name) out.push({ name, role, splits });
+    });
+    return out;
+  }
+
+  function onGrantSelectorChange(){
+    const id = document.getElementById('grantSelector').value;
+    const editBtn = document.getElementById('editGrantBtn');
+    const deleteBtn = document.getElementById('deleteGrantBtn');
+    const programField = document.getElementById('programCodeField');
+    if(!id){
+      editBtn.disabled = true;
+      deleteBtn.disabled = true;
+      programField.style.display = 'none';
+      document.getElementById('metaProgramCode').value = '';
+      return;
+    }
+    const profile = grantProfiles.find(p => p.id === id);
+    if(!profile) return;
+    editBtn.disabled = false;
+    deleteBtn.disabled = false;
+    document.getElementById('metaProgramCode').value = profile.programCode;
+    programField.style.display = '';
+    loadRows(defsBody, makeDefRow, profile.categories.map(c => [c.name, c.definition, ''])); // stated totals are monthly — entered fresh each invoice, never carried from the profile
+    loadRows(rosterBody, makeRosterRow, profile.staffRoster.map(s => [s.name, s.role, s.splits]));
+    document.getElementById('statusLine').textContent = `Loaded "${profile.name}" — ${profile.categories.length} categories, ${profile.staffRoster.length} staff.`;
+  }
+  document.getElementById('grantSelector').addEventListener('change', onGrantSelectorChange);
+
+  document.getElementById('saveToProfileBtn').addEventListener('click', () => {
+    const id = document.getElementById('grantSelector').value;
+    if(!id){ alertDialog('Select a grant first.'); return; }
+    const profile = grantProfiles.find(p => p.id === id);
+    if(!profile) return;
+    const categories = readDefinitions().map(c => ({ name: c.name, definition: c.def, defaultTotal: c.statedTotal }));
+    const staffRoster = readRosterRaw();
+    profile.categories = categories;
+    profile.staffRoster = staffRoster;
+    profile.updatedAt = new Date().toISOString();
+    persistGrantProfiles();
+    document.getElementById('statusLine').textContent = `Saved changes to "${profile.name}" profile.`;
+  });
+
+  // ---- Grant modal (New / Edit) ----
+
+  const grantModal = document.getElementById('grantModal');
+  const gmCatBody = document.getElementById('gmCatBody');
+  const gmStaffBody = document.getElementById('gmStaffBody');
+
+  function openGrantModal(id){
+    editingGrantId = id;
+    const profile = id ? grantProfiles.find(p => p.id === id) : null;
+    document.getElementById('grantModalTitle').textContent = profile ? 'Edit grant profile' : 'New grant profile';
+    document.getElementById('gmName').value = profile ? profile.name : '';
+    document.getElementById('gmProgramCode').value = profile ? profile.programCode : '';
+    document.getElementById('gmFunder').value = profile ? profile.funder : '';
+    loadRows(gmCatBody, makeDefRow, profile ? profile.categories.map(c => [c.name, c.definition, c.defaultTotal != null ? String(c.defaultTotal) : '']) : []);
+    loadRows(gmStaffBody, makeRosterRow, profile ? profile.staffRoster.map(s => [s.name, s.role, s.splits]) : []);
+    grantModal.style.display = 'flex';
+  }
+
+  document.getElementById('newGrantBtn').addEventListener('click', () => openGrantModal(null));
+  document.getElementById('editGrantBtn').addEventListener('click', () => {
+    const id = document.getElementById('grantSelector').value;
+    if(!id) return;
+    openGrantModal(id);
+  });
+  document.getElementById('deleteGrantBtn').addEventListener('click', async () => {
+    const id = document.getElementById('grantSelector').value;
+    if(!id) return;
+    const profile = grantProfiles.find(p => p.id === id);
+    if(!profile) return;
+    const sure = await confirmDialog(`Delete grant profile "${profile.name}"? This cannot be undone.`, 'Delete', 'Keep it');
+    if(!sure) return;
+    grantProfiles = grantProfiles.filter(p => p.id !== id);
+    persistGrantProfiles();
+    populateGrantSelector();
+    document.getElementById('grantSelector').value = '';
+    onGrantSelectorChange();
+  });
+
+  document.getElementById('gmAddCatRow').addEventListener('click', () => addRow(gmCatBody, makeDefRow));
+  document.getElementById('gmAddStaffRow').addEventListener('click', () => addRow(gmStaffBody, makeRosterRow));
+
+  document.getElementById('gmCancel').addEventListener('click', () => { grantModal.style.display = 'none'; });
+
+  document.getElementById('gmSave').addEventListener('click', () => {
+    const name = document.getElementById('gmName').value.trim();
+    const programCode = document.getElementById('gmProgramCode').value.trim();
+    const funder = document.getElementById('gmFunder').value.trim();
+    if(!name || !programCode){
+      alertDialog('Grant name and program code are required.');
+      return;
+    }
+    const categories = Array.from(gmCatBody.querySelectorAll('tr')).map(tr => {
+      const inputs = tr.querySelectorAll('input');
+      return { name: inputs[0].value.trim(), definition: inputs[1].value.trim(), defaultTotal: parseMoney(inputs[2].value) };
+    }).filter(c => c.name);
+    const staffRoster = Array.from(gmStaffBody.querySelectorAll('tr')).map(tr => {
+      const inputs = tr.querySelectorAll('input');
+      return { name: inputs[0].value.trim(), role: inputs[1].value.trim(), splits: inputs[2].value.trim() };
+    }).filter(s => s.name);
+
+    const now = new Date().toISOString();
+    let savedId = editingGrantId;
+    if(editingGrantId){
+      const existing = grantProfiles.find(p => p.id === editingGrantId);
+      existing.name = name; existing.programCode = programCode; existing.funder = funder;
+      existing.categories = categories; existing.staffRoster = staffRoster; existing.updatedAt = now;
+    } else {
+      savedId = 'grant_' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+      grantProfiles.push({ id: savedId, name, programCode, funder, categories, staffRoster, createdAt: now, updatedAt: now });
+    }
+    persistGrantProfiles();
+    populateGrantSelector();
+    document.getElementById('grantSelector').value = savedId;
+    onGrantSelectorChange();
+    grantModal.style.display = 'none';
+  });
+
+  // ---- JSON export / import ----
+
+  document.getElementById('exportProfilesBtn').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(grantProfiles, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'grant_profiles_backup.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+  });
+
+  document.getElementById('importProfilesBtn').addEventListener('click', () => {
+    document.getElementById('importProfilesInput').click();
+  });
+  document.getElementById('importProfilesInput').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = async (evt) => {
+      try{
+        const parsed = JSON.parse(evt.target.result);
+        const valid = Array.isArray(parsed) && parsed.every(p => p && p.id && p.name && p.programCode && Array.isArray(p.categories));
+        if(!valid){
+          alertDialog("This file doesn't look like a valid grant profiles export.");
+          return;
+        }
+        const replace = await confirmDialog('How should these profiles be imported?\n\nReplace: wipe the current list and use only the imported profiles.\nMerge: keep existing profiles — imported ones with matching IDs overwrite, new ones get added.', 'Replace all', 'Merge');
+        if(replace){
+          grantProfiles = parsed;
+        } else {
+          parsed.forEach(p => {
+            const idx = grantProfiles.findIndex(existing => existing.id === p.id);
+            if(idx >= 0) grantProfiles[idx] = p; else grantProfiles.push(p);
+          });
+        }
+        persistGrantProfiles();
+        populateGrantSelector();
+        document.getElementById('statusLine').textContent = `Imported ${parsed.length} grant profile${parsed.length===1?'':'s'}.`;
+      } catch(err){
+        alertDialog('Could not parse this file as JSON.');
+        console.error(err);
+      }
+    };
+    reader.readAsText(file);
+  });
+
+  // Live reconciliation: typing a stated total after processing updates flags immediately
+  document.getElementById('defsBody').addEventListener('input', () => {
+    if(document.getElementById('reconSection').style.display === 'none') return; // nothing processed yet
+    const cats = readDefinitions();
+    renderReconciliation(cats);
+    renderNarratives(cats);
+  });
+
+  initGrantProfiles();
+
+  // ---------- File upload: CSV/Excel (existing path) + PDF/image (new path) ----------
+
+  const FIELD_GUESSES = {
+    vendor:  ['vendor','payee','merchant','who','paid to','supplier','store'],
+    amount:  ['amount','total','cost','price','$','sum'],
+    date:    ['date','fecha','when','day'],
+    purpose: ['description','purpose','memo','note','notes','for','detail','reason','item']
+  };
+
+  let uploadedHeaders = [];
+  let uploadedRows = [];
+  let pendingFileDocs = []; // { id, fileName, mediaType, base64, status, result }
+  let fileDocSeq = 0;
+
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const fileCardList = document.getElementById('fileCardList');
+
+  dropzone.addEventListener('click', () => fileInput.click());
+  dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('drag-over'); });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag-over'));
+  dropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropzone.classList.remove('drag-over');
+    Array.from(e.dataTransfer.files || []).forEach(handleFile);
+  });
+  fileInput.addEventListener('change', (e) => {
+    Array.from(e.target.files || []).forEach(handleFile);
+    fileInput.value = '';
+  });
+
+  function handleFile(file){
+    const name = file.name.toLowerCase();
+    if(name.endsWith('.csv') || name.endsWith('.xlsx') || name.endsWith('.xls')){
+      handleSpreadsheetFile(file);
+    } else {
+      handleScannedFile(file);
+    }
+  }
+
+  const ROSTER_PATTERN = /^\s*\d+\s+[A-Za-z][\w\s,.'-]{2,40}\s+\d{4,}\s+\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}/;
+
+  function countRosterPatternMatches(rows){
+    let hits = 0;
+    for(const row of rows){
+      const rowText = row.map(c => String(c ?? '')).join('\t');
+      if(ROSTER_PATTERN.test(rowText)) hits++;
+      if(hits >= 5) break; // early exit
+    }
+    return hits;
+  }
+
+  function detectStructuredRoster(rows){
+    // Column-aware backstop: detects HMIS-style exports where names, IDs,
+    // and dates live in separate typed columns, in any column order.
+    const dataRows = rows.filter(r => r.some(c => String(c ?? '').trim() !== ''));
+    if(dataRows.length < 50) return false; // rosters are long; expense logs are shorter — avoids false positives
+
+    const sample = dataRows.slice(1, Math.min(dataRows.length, 201)); // skip likely header, sample up to 200 rows
+    const colCount = Math.max(...sample.map(r => r.length));
+    if(colCount < 3) return false;
+
+    const NAME_RE = /^[A-Z][a-zA-Z'.-]+[,\s]+[A-Z][a-zA-Z'.-]+/;          // "Smith, John" or "John Smith"
+    const ID_RE   = /^\d{4,10}$/;                                          // numeric ID
+    const DATE_STR_RE = /^\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}$/;             // 01/15/2026
+    const looksLikeExcelDateSerial = v => typeof v === 'number' && v > 30000 && v < 60000; // ~1982-2064
+
+    let hasNameCol = false, hasIdCol = false, hasDateCol = false;
+    for(let col = 0; col < colCount; col++){
+      let nameHits = 0, idHits = 0, dateHits = 0, nonEmpty = 0;
+      for(const row of sample){
+        const v = row[col];
+        const s = String(v ?? '').trim();
+        if(s === '') continue;
+        nonEmpty++;
+        if(NAME_RE.test(s)) nameHits++;
+        if(ID_RE.test(s)) idHits++;
+        if(DATE_STR_RE.test(s) || looksLikeExcelDateSerial(v)) dateHits++;
+      }
+      if(nonEmpty < 20) continue; // too sparse to judge
+      if(nameHits / nonEmpty > 0.7) hasNameCol = true;
+      if(idHits / nonEmpty > 0.7) hasIdCol = true;
+      if(dateHits / nonEmpty > 0.7) hasDateCol = true;
+    }
+    return hasNameCol && hasIdCol && hasDateCol;
+  }
+
+  function blockFileAsPII(fileName, matchCount, fileType){
+    processedDocs.push({
+      id: 'd' + (++docSeq),
+      label: fileName,
+      docType: 'blocked_pii',
+      allocations: [],
+      confidence: 'High',
+      reasoning: `BLOCKED — This ${fileType} contains ${matchCount}+ rows matching a client roster pattern (name + Client ID + dates). Client data is HMIS-protected and must not be sent for processing. Remove the roster section and re-upload only the financial data.`,
+      followup: null,
+      ambiguous: false,
+      excluded: true,
+      excludeReason: `Blocked: contains client roster data (${matchCount}+ matching rows). Remove client data and re-upload.`,
+      needsRosterMatch: false
+    });
+
+    const msg = `⚠️ "${fileName}" was blocked because it appears to contain a client roster (${matchCount}+ rows with names, IDs, and dates). This is HMIS-protected data and was NOT sent anywhere.\n\nPlease remove the client roster section from the file and re-upload only the financial data.`;
+    alertDialog(msg);
+
+    statusLine.textContent = `⚠️ ${fileName} blocked — contains client roster data. See excluded bin.`;
+    renderExcludedBin();
+  }
+
+  function handleSpreadsheetFile(file){
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      try{
+        const data = new Uint8Array(evt.target.result);
+        const wb = XLSX.read(data, { type: 'array', cellDates: false });
+        const firstSheet = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, raw: true, defval: '' });
+
+        // === PII SCREENING ===
+        // Screen against a raw:false parse — SheetJS auto-converts recognizable date
+        // strings (e.g. "01/15/2026") to bare Excel serial numbers under raw:true,
+        // which would silently defeat the roster-pattern date regex below.
+        const screeningRows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, raw: false, defval: '' });
+        const rosterHits = countRosterPatternMatches(screeningRows);
+        if(rosterHits >= 5){
+          blockFileAsPII(file.name, rosterHits, 'spreadsheet');
+          return;
+        }
+        // Column-aware backstop — catches structured HMIS exports (separate name/ID/date
+        // columns) that the text-dump regex above can't see. Runs against the raw:true
+        // parse so Excel date serial numbers are visible as numbers, not pre-stringified.
+        if(detectStructuredRoster(rows)){
+          blockFileAsPII(file.name, 50, 'spreadsheet'); // 50+ structured rows triggered the column-pattern detector
+          return;
+        }
+        // === END PII SCREENING ===
+
+        let headerRowIdx = rows.findIndex(r => r.some(c => String(c).trim() !== ''));
+        if(headerRowIdx === -1){ alertDialog('This file looks empty.'); return; }
+        uploadedHeaders = rows[headerRowIdx].map(h => String(h).trim());
+        uploadedRows = rows.slice(headerRowIdx + 1).filter(r => r.some(c => String(c).trim() !== ''));
+
+        openMappingModal();
+      } catch(err){
+        alertDialog('Could not read this file. Make sure it\'s a valid CSV or Excel file.');
+        console.error(err);
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function handleScannedFile(file){
+    const mediaType = file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
+    if(mediaType === 'application/pdf'){
+      // For PDFs: extract text locally first, check for PII, then add
+      handlePDFWithPIICheck(file, mediaType);
+    } else {
+      // For images: can't check locally, proceed with warning already shown in the UI
+      handleImageFile(file, mediaType);
+    }
+  }
+
+  async function handlePDFWithPIICheck(file, mediaType){
+    try{
+      statusLine.textContent = `Scanning "${file.name}" for client data before processing…`;
+
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+
+      let rosterHits = 0;
+      let totalChars = 0;
+      const PDF_ROSTER_PATTERN = /\d+\s+[A-Za-z][\w\s,.'-]{2,40}\s+\d{4,}\s+\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}/g;
+
+      for(let i = 1; i <= pdf.numPages; i++){
+        const page = await pdf.getPage(i);
+        const textContent = await page.getTextContent();
+        const pageText = textContent.items.map(item => item.str).join(' ');
+        totalChars += pageText.length;
+        const matches = pageText.match(PDF_ROSTER_PATTERN);
+        if(matches) rosterHits += matches.length;
+        if(rosterHits >= 5) break; // early exit
+      }
+
+      if(rosterHits >= 5){
+        blockFileAsPII(file.name, rosterHits, 'PDF');
+        statusLine.textContent = `⚠️ ${file.name} blocked — contains client roster data.`;
+        return;
+      }
+
+      // Low-text / scanned-PDF backstop: pdf.js can "succeed" while extracting
+      // almost no text from a photographed page, letting a roster embedded as
+      // an image sail through undetected. Require an explicit human decision.
+      const avgCharsPerPage = totalChars / pdf.numPages;
+      if(avgCharsPerPage < 50){
+        const proceed = await confirmDialog(
+          `"${file.name}" appears to be a scanned/image-based PDF — it cannot be automatically checked for client roster data.\n\nOnly continue if you are CERTAIN this file contains no client names, HMIS IDs, or other protected client information.`,
+          'I\'m certain — send it', 'Cancel'
+        );
+        if(!proceed){
+          statusLine.textContent = `"${file.name}" was not uploaded — could not be screened for client data.`;
+          return;
+        }
+      }
+
+      // Safe (or human-confirmed). Now read as base64 for API submission.
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        const base64 = evt.target.result.split(',')[1];
+        pendingFileDocs.push({
+          id: 'f' + (++fileDocSeq),
+          fileName: file.name,
+          mediaType,
+          base64,
+          status: 'pending',
+          result: null
+        });
+        renderFileCardList();
+        statusLine.textContent = `"${file.name}" passed PII check — queued for processing.`;
+      };
+      reader.readAsDataURL(file);
+
+    } catch(err){
+      console.error('PDF PII screening error:', err);
+      // pdf.js failed to parse this file at all (corrupted, encrypted, or otherwise
+      // unreadable) — it cannot be screened for client data. Never proceed silently.
+      const proceed = await confirmDialog(
+        `"${file.name}" could not be pre-screened for client data (the PDF could not be read — it may be scanned, encrypted, or corrupted).\n\nOnly continue if you are CERTAIN this file contains no client names, HMIS IDs, or other protected client information.`,
+        'I\'m certain — send it', 'Cancel'
+      );
+      if(!proceed){
+        statusLine.textContent = `"${file.name}" was not uploaded — could not be screened for client data.`;
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        const base64 = evt.target.result.split(',')[1];
+        pendingFileDocs.push({
+          id: 'f' + (++fileDocSeq),
+          fileName: file.name,
+          mediaType,
+          base64,
+          status: 'pending',
+          result: null
+        });
+        renderFileCardList();
+      };
+      reader.readAsDataURL(file);
+    }
+  }
+
+  async function handleImageFile(file, mediaType){
+    // Images cannot be screened locally for client data — require an explicit human decision.
+    const ok = await confirmDialog(
+      `"${file.name}" is an image — images cannot be automatically checked for client roster data before upload.\n\nOnly continue if you are CERTAIN this image contains no client names, HMIS IDs, or other protected client information.`,
+      'I\'m certain — upload it', 'Cancel'
+    );
+    if(!ok){
+      statusLine.textContent = `"${file.name}" was not uploaded — images can't be screened for client data.`;
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const base64 = evt.target.result.split(',')[1];
+      pendingFileDocs.push({
+        id: 'f' + (++fileDocSeq),
+        fileName: file.name,
+        mediaType,
+        base64,
+        status: 'pending',
+        result: null
+      });
+      renderFileCardList();
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function renderFileCardList(){
+    fileCardList.innerHTML = '';
+    pendingFileDocs.forEach(doc => {
+      const row = document.createElement('div');
+      row.className = 'file-card';
+      const statusText = { pending: 'pending — will process on next run', processing: 'reading with Claude…', done: 'processed', error: 'error — will retry on next run' }[doc.status];
+      row.innerHTML = `
+        <span class="fname">${esc(doc.fileName)}</span>
+        <span class="fstatus">${esc(statusText)}</span>
+        <button type="button" class="fremove" title="remove">×</button>
+      `;
+      row.querySelector('.fremove').addEventListener('click', () => {
+        pendingFileDocs = pendingFileDocs.filter(d => d.id !== doc.id);
+        renderFileCardList();
+      });
+      fileCardList.appendChild(row);
+    });
+  }
+
+  function guessColumn(field){
+    const terms = FIELD_GUESSES[field];
+    let bestIdx = -1;
+    uploadedHeaders.forEach((h, i) => {
+      const lower = h.toLowerCase();
+      if(terms.some(t => lower.includes(t)) && bestIdx === -1) bestIdx = i;
+    });
+    return bestIdx;
+  }
+
+  function populateMapSelect(selectEl, guessedIdx){
+    selectEl.innerHTML = '<option value="-1">— none —</option>' +
+      uploadedHeaders.map((h, i) => `<option value="${i}">${esc(h || '(column ' + (i+1) + ')')}</option>`).join('');
+    selectEl.value = guessedIdx;
+  }
+
+  const mapModal = document.getElementById('mapModal');
+  const mapVendor = document.getElementById('mapVendor');
+  const mapAmount = document.getElementById('mapAmount');
+  const mapDate = document.getElementById('mapDate');
+  const mapPurpose = document.getElementById('mapPurpose');
+
+  function openMappingModal(){
+    populateMapSelect(mapVendor, guessColumn('vendor'));
+    populateMapSelect(mapAmount, guessColumn('amount'));
+    populateMapSelect(mapDate, guessColumn('date'));
+    populateMapSelect(mapPurpose, guessColumn('purpose'));
+    renderPreview();
+    [mapVendor, mapAmount, mapDate, mapPurpose].forEach(sel => { sel.onchange = renderPreview; });
+    document.getElementById('mapRowCount').textContent = `${uploadedRows.length} row${uploadedRows.length===1?'':'s'} detected in file.`;
+    mapModal.style.display = 'flex';
+  }
+
+  function renderPreview(){
+    const table = document.getElementById('previewTable');
+    const cols = [
+      { label: 'Vendor', sel: mapVendor },
+      { label: 'Amount', sel: mapAmount },
+      { label: 'Date', sel: mapDate },
+      { label: 'Description', sel: mapPurpose }
+    ];
+    let html = '<tr>' + cols.map(c => `<th>${c.label}</th>`).join('') + '</tr>';
+    uploadedRows.slice(0, 4).forEach(row => {
+      html += '<tr>' + cols.map(c => {
+        const idx = parseInt(c.sel.value, 10);
+        const raw = idx >= 0 ? row[idx] : '';
+        return `<td>${esc(formatPreviewCell(c.label, raw))}</td>`;
+      }).join('') + '</tr>';
+    });
+    table.innerHTML = html;
+  }
+
+  function formatPreviewCell(label, raw){
+    if(raw === '' || raw === undefined || raw === null) return '';
+    if(label === 'Date') return excelDateToStr(raw);
+    if(label === 'Amount') return formatAmountCell(raw);
+    return String(raw);
+  }
+
+  function excelDateToStr(val){
+    if(typeof val === 'number' && val > 20000 && val < 60000){
+      const ms = Math.round((val - 25569) * 86400 * 1000);
+      const d = new Date(ms);
+      if(!isNaN(d.getTime())){
+        const y = d.getUTCFullYear();
+        const m = String(d.getUTCMonth()+1).padStart(2,'0');
+        const day = String(d.getUTCDate()).padStart(2,'0');
+        return `${y}-${m}-${day}`;
+      }
+    }
+    return String(val);
+  }
+
+  function formatAmountCell(val){
+    if(typeof val === 'number') return '$' + val.toFixed(2);
+    return String(val);
+  }
+
+  document.getElementById('mapCancel').addEventListener('click', () => {
+    mapModal.style.display = 'none';
+  });
+
+  document.getElementById('mapConfirm').addEventListener('click', () => {
+    const vIdx = parseInt(mapVendor.value, 10);
+    const aIdx = parseInt(mapAmount.value, 10);
+    const dIdx = parseInt(mapDate.value, 10);
+    const pIdx = parseInt(mapPurpose.value, 10);
+
+    const imported = uploadedRows
+      .map(row => {
+        const vendor = vIdx >= 0 ? String(row[vIdx] ?? '').trim() : '';
+        const amountRaw = aIdx >= 0 ? row[aIdx] : '';
+        const amount = amountRaw === '' || amountRaw === undefined ? '' : formatAmountCell(amountRaw);
+        const dateRaw = dIdx >= 0 ? row[dIdx] : '';
+        const date = dateRaw === '' || dateRaw === undefined ? '' : excelDateToStr(dateRaw);
+        const purpose = pIdx >= 0 ? String(row[pIdx] ?? '').trim() : '';
+        return [vendor, amount, date, purpose, ''];
+      })
+      .filter(r => r.slice(0,4).some(v => String(v).trim() !== ''));
+
+    if(imported.length === 0){
+      alertDialog('No usable rows found with this column mapping — check your selections.');
+      return;
+    }
+
+    // append to existing entries rather than replacing
+    const existingRows = Array.from(entriesBody.querySelectorAll('tr')).map(tr => {
+      const inputs = tr.querySelectorAll('input');
+      return [inputs[0].value, inputs[1].value, inputs[2].value, inputs[3].value, inputs[4].value];
+    }).filter(r => r.some(v => v.trim() !== ''));
+
+    loadRows(entriesBody, makeEntryRow, existingRows.concat(imported));
+    mapModal.style.display = 'none';
+    document.getElementById('statusLine').textContent = `Imported ${imported.length} row${imported.length===1?'':'s'} from file — review before processing.`;
+  });
+
+  document.getElementById('clearBtn').addEventListener('click', () => {
+    document.getElementById('metaInvoice').value = '';
+    document.getElementById('metaPeriod').value = '';
+    document.getElementById('grantSelector').value = '';
+    onGrantSelectorChange();
+    loadRows(defsBody, makeDefRow, []);
+    loadRows(rosterBody, makeRosterRow, []);
+    loadRows(payBody, makePayRow, []);
+    loadRows(entriesBody, makeEntryRow, []);
+    pendingFileDocs = [];
+    renderFileCardList();
+    categoryState = {};
+    document.getElementById('reconSection').style.display = 'none';
+    document.getElementById('resultsSection').style.display = 'none';
+    document.getElementById('ambigSection').style.display = 'none';
+    document.getElementById('queueSection').style.display = 'none';
+    document.getElementById('excludedBin').style.display = 'none';
+    document.getElementById('narrativeSection').style.display = 'none';
+    document.getElementById('statusLine').textContent = '';
+  });
+
+  // ---------- Reading grid data ----------
+
+  function readDefinitions(){
+    const cats = [];
+    defsBody.querySelectorAll('tr').forEach(tr => {
+      const inputs = tr.querySelectorAll('input');
+      const name = inputs[0].value.trim();
+      const def = inputs[1].value.trim();
+      const statedTotal = parseMoney(inputs[2].value);
+      if(name && def){ cats.push({ name, def, statedTotal }); }
+    });
+    return cats;
+  }
+
+  function readRoster(categories){
+    const roster = [];
+    const activeProgram = getActiveGrantProgramCode();
+    rosterBody.querySelectorAll('tr').forEach(tr => {
+      const inputs = tr.querySelectorAll('input');
+      const name = inputs[0].value.trim();
+      const role = inputs[1].value.trim();
+      const splitsRaw = inputs[2].value.trim();
+      if(!name || !splitsRaw) return;
+      const splits = [];
+      const excludedSplits = [];
+      splitsRaw.split(',').forEach(piece => {
+        const parts = piece.split(':').map(p => p.trim());
+        if(parts.length < 2) return;
+        const catName = parts[0];
+        const pct = parseFloat(parts[1]);
+        if(isNaN(pct)) return;
+        const program = parts[2] || activeProgram; // default to active grant if omitted
+
+        // Only include splits that match the active grant's program
+        if(activeProgram && program.toLowerCase() !== activeProgram.toLowerCase()){
+          excludedSplits.push({ category: catName, percent: pct, program });
+          return;
+        }
+
+        const match = categories.find(c => c.name.toLowerCase() === catName.toLowerCase());
+        if(match) splits.push({ category: match.name, percent: pct, program });
+      });
+      roster.push({ name, role, splits, excludedSplits });
+    });
+    return roster;
+  }
+
+  function readPayEntries(){
+    const out = [];
+    payBody.querySelectorAll('tr').forEach((tr, i) => {
+      const inputs = tr.querySelectorAll('input');
+      const staffName = inputs[0].value.trim();
+      const grossRaw = inputs[1].value.trim();
+      const date = inputs[2].value.trim();
+      if(!staffName && !grossRaw && !date) return;
+      const grossMissing = !grossRaw || isNaN(parseMoney(grossRaw)) || parseMoney(grossRaw) <= 0;
+      out.push({
+        idx: i + 1,
+        staffName,
+        staffNameMissing: !staffName,
+        gross: grossMissing ? 0 : parseMoney(grossRaw),
+        grossMissing,
+        date: date || ''
+      });
+    });
+    return out;
+  }
+
+  function readEntries(){
+    const out = [];
+    entriesBody.querySelectorAll('tr').forEach((tr, i) => {
+      const inputs = tr.querySelectorAll('input');
+      const vendorRaw = inputs[0].value.trim();
+      const amountRaw = inputs[1].value.trim();
+      const dateRaw = inputs[2].value.trim();
+      const purposeRaw = inputs[3].value.trim();
+      const clientRef = inputs[4].value.trim();
+
+      if(!vendorRaw && !amountRaw && !dateRaw && !purposeRaw) return;
+
+      const vendorMissing = !vendorRaw || EMPTYISH.test(vendorRaw);
+      const amountNum = parseMoney(amountRaw);
+      const amountMissing = !amountRaw || amountNum <= 0;
+      const dateMissing = !dateRaw || EMPTYISH.test(dateRaw);
+      const purposeMissing = !purposeRaw || EMPTYISH.test(purposeRaw) || purposeRaw.length < 3;
+
+      out.push({
+        idx: i + 1,
+        vendor: vendorMissing ? '' : vendorRaw,
+        amount: amountMissing ? 0 : amountNum,
+        date: dateMissing ? '' : dateRaw,
+        purpose: purposeMissing ? '' : purposeRaw,
+        clientRef, // local bookkeeping only — never sent to the API
+        missing: { vendor: vendorMissing, amount: amountMissing, date: dateMissing, purpose: purposeMissing }
+      });
+    });
+    return out;
+  }
+
+  function describeEntry(entry){
+    const bits = [];
+    if(entry.vendor) bits.push(entry.vendor);
+    if(entry.amount) bits.push(fmtMoney(entry.amount));
+    if(entry.date) bits.push(`on ${entry.date}`);
+    return bits.length ? bits.join(', ') : `entry #${entry.idx}`;
+  }
+
+  function buildFollowup(desc, missing, reason, purpose){
+    if(missing && missing.length){
+      const fieldNames = missing.map(f => ({
+        vendor: 'who the vendor/payee was', amount: 'the amount', date: 'the date', purpose: 'what the expense was for'
+      }[f]));
+      return `Hi, we're missing ${joinList(fieldNames)} for this expense (${desc}). Can you send that over so we can categorize it correctly for the grant report?`;
+    }
+    if(reason === 'no-match'){
+      return `Hi, can you tell us more about the purpose of this ${desc} expense? We couldn't match "${purpose}" to any of our current grant budget categories — a bit more detail on what it was for would help us code it correctly.`;
+    }
+    if(reason === 'weak-match'){
+      return `Hi, quick check on this ${desc} expense ("${purpose}") — can you confirm what it was specifically for? We want to make sure it's coded to the right budget line before it goes into the grant report.`;
+    }
+    return null;
+  }
+
+  // ---------- Claude API calls ----------
+
+  async function categorizeTextEntries(entries, categories){
+    const categoryList = categories.map(c => `- ${c.name}: ${c.def}`).join('\n');
+    const entryList = entries.map((e, i) =>
+      `${i}. Vendor: "${e.vendor}" | Amount: "${fmtMoney(e.amount)}" | Date: "${e.date}" | Description: "${e.purpose}"`
+    ).join('\n');
+
+    const systemPrompt = `You are a meticulous, skeptical grants compliance reviewer for a small nonprofit. Your job is to match each expense to exactly one budget category — but you must be conservative. Wrong categorization can cause a real reimbursement to be delayed or rejected by a government funder, so err heavily toward flagging uncertainty rather than guessing.
+
+Rules you must follow:
+- Only mark confidence "High" if the category definition clearly and unambiguously covers this expense with no reasonable alternative reading.
+- If the expense could plausibly fit more than one category, mark confidence "Low" and name both candidates in your reasoning, and set "ambiguous" to true.
+- If the description is too vague or generic to confidently match any category, mark confidence "Low" — do not force a best guess, and do not invent a purpose the entry didn't state.
+- Never let a category's name alone justify a match — the actual definition text must support it.
+- Be a careful detective, not a helpful guesser: your default when unsure is to flag for a human, not to pick the closest-sounding option.
+- If flagged Low confidence, write a specific, concrete follow-up question a staff member could answer to resolve the ambiguity — reference the actual entry details, not a generic question.
+- Also classify each entry's document type: one of "paystub","timesheet","travel_ticket","mileage_log","utility_bill","receipt","other". If an entry is a recurring reminder, marketing/promotional boilerplate, or otherwise has no dollar figure genuinely tied to program spending, set "irrelevant" to true and explain why in reasoning — do not force it into a category.
+- Some entries may be written in Spanish (e.g., Amazon order confirmations). Read them natively and normalize vendor/description text to English in your output — do not skip or guess at a Spanish entry just because of the language.
+
+Respond with ONLY a JSON array, no markdown fences, no other text. Each element must have exactly these fields:
+{"index": number, "docType": "paystub"|"timesheet"|"travel_ticket"|"mileage_log"|"utility_bill"|"receipt"|"other", "irrelevant": boolean, "category": string, "confidence": "High"|"Low", "ambiguous": boolean, "reasoning": string, "followup": string or null}`;
+
+    const userPrompt = `Budget categories:\n${categoryList}\n\nExpense entries to categorize:\n${entryList}`;
+
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 1500,
+        system: systemPrompt,
+        messages: [{ role: "user", content: userPrompt }]
+      })
+    });
+    if(!response.ok) throw new Error(`API error: ${response.status}`);
+    const data = await response.json();
+    const text = data.content.map(b => b.type === "text" ? b.text : "").filter(Boolean).join("\n");
+    const cleaned = text.replace(/```json|```/g, "").trim();
+    try{ return JSON.parse(cleaned); }
+    catch(e){ console.error("Failed to parse Claude response:", text); throw new Error("Claude's response wasn't valid JSON — try running again."); }
+  }
+
+  async function analyzeDocumentFile(fileDoc, categories, rosterNames){
+    const categoryList = categories.map(c => `- ${c.name}: ${c.def}`).join('\n');
+    const systemPrompt = `You are a meticulous, skeptical grants compliance reviewer for a small nonprofit, reviewing a single uploaded document (image or PDF) from a monthly HUD grant reimbursement packet. Be conservative — wrong categorization can delay or jeopardize a real government reimbursement.
+
+First, identify the document type: one of "paystub","timesheet","travel_ticket","mileage_log","utility_bill","receipt","other". If it's a recurring reminder, marketing material, or has no dollar figure genuinely tied to program spending, set "irrelevant" to true.
+
+If it is a paystub or timesheet: extract the staff member's first name exactly as printed, the gross pay amount for the period (a plain number, no currency symbol), and the pay period end date (YYYY-MM-DD if determinable). Known staff on this roster: ${rosterNames.length ? rosterNames.join(', ') : '(none yet defined)'}. Do not assign a category yourself for a paystub — the dollar split across categories is handled separately using a fixed percentage rule per staff member.
+
+If it is any other document type: extract the vendor/payee, the amount, and the date, then try to match it to exactly one of these budget categories:
+${categoryList}
+Only mark confidence "High" if the category definition clearly and unambiguously covers this expense. If it could plausibly fit more than one category, or the purpose is unclear, mark confidence "Low", set "ambiguous" true if genuinely torn between two categories, and write a specific follow-up question referencing the actual document.
+
+This document may be written in Spanish. Read it natively and normalize any extracted vendor/description text to English.
+
+Never extract or repeat any client's full name, home address, phone number, email address, or account/card number, even if visible in the document — if a client is identifiable, refer to them only as "the client."
+
+Respond with ONLY a JSON object, no markdown fences, no other text, with exactly these fields:
+{"docType": string, "irrelevant": boolean, "staffName": string or null, "amount": number or null, "date": string or null, "vendor": string or null, "category": string or null, "confidence": "High"|"Low", "ambiguous": boolean, "reasoning": string, "followup": string or null}`;
+
+    const fileBlock = fileDoc.mediaType === 'application/pdf'
+      ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: fileDoc.base64 } }
+      : { type: "image", source: { type: "base64", media_type: fileDoc.mediaType, data: fileDoc.base64 } };
+
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 800,
+        system: systemPrompt,
+        messages: [{ role: "user", content: [ fileBlock, { type: "text", text: "Analyze this document per the instructions." } ] }]
+      })
+    });
+    if(!response.ok) throw new Error(`API error: ${response.status}`);
+    const data = await response.json();
+    const text = data.content.map(b => b.type === "text" ? b.text : "").filter(Boolean).join("\n");
+    const cleaned = text.replace(/```json|```/g, "").trim();
+    try{ return JSON.parse(cleaned); }
+    catch(e){ console.error("Failed to parse Claude response:", text); throw new Error("Claude's response wasn't valid JSON for " + fileDoc.fileName); }
+  }
+
+  async function draftNarrative(category, docTypesUsed, invoiceNum, period, documentedTotal){
+    const systemPrompt = `You draft short, formal invoice memos for a nonprofit's HUD grant reimbursement packet, matching their established letter format exactly. Output only the memo line itself — no extra commentary, no disclaimers, no markdown.
+
+House format example:
+"Ref: Invoice #108 – June 2026 – Case Management: Find attached payroll documentation for a total amount of $8,476.59."
+
+Adjust the "Find attached ___" phrase naturally to the document types actually included (e.g., "payroll and timesheet documentation", "receipts and mileage logs", "payroll, utility bills, and receipts") — don't copy the example's wording verbatim if the documents differ.`;
+    const total = (typeof documentedTotal === 'number' && !isNaN(documentedTotal)) ? documentedTotal : (category.statedTotal || 0);
+    const userPrompt = `Invoice #: ${invoiceNum || '[N]'}\nPeriod: ${period || '[Month Year]'}\nCategory: ${category.name}\nTotal amount: ${fmtMoney(total)}\nDocument types included: ${docTypesUsed.length ? docTypesUsed.join(', ') : 'supporting documentation'}\n\nDraft the memo line.`;
+
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 300,
+        system: systemPrompt,
+        messages: [{ role: "user", content: userPrompt }]
+      })
+    });
+    if(!response.ok) throw new Error(`API error: ${response.status}`);
+    const data = await response.json();
+    return data.content.map(b => b.type === "text" ? b.text : "").filter(Boolean).join("\n").trim();
+  }
+
+  // ---------- Processing pipeline ----------
+
+  let processedDocs = []; // unified: { id, label, docType, allocations:[{category,amount,percent}], confidence, reasoning, followup, ambiguous, ambiguousReason, excluded, excludeReason, needsRosterMatch, staffNameGuess }
+  let categoryState = {}; // name -> { stage, manualStatus, narrativeText, docTypesSeen:Set }
+  let docSeq = 0;
+
+  const runBtn = document.getElementById('runBtn');
+  const statusLine = document.getElementById('statusLine');
+
+  runBtn.addEventListener('click', async () => {
+    const categories = readDefinitions();
+    if(categories.length === 0){
+      statusLine.textContent = 'Add at least one category row (with a stated total) before running.';
+      return;
+    }
+
+    if(!getActiveGrantProgramCode()){
+      const hasProgramTags = Array.from(rosterBody.querySelectorAll('tr')).some(tr => {
+        const splitsRaw = tr.querySelectorAll('input')[2].value.trim();
+        if(!splitsRaw) return false;
+        return splitsRaw.split(',').some(piece => piece.split(':').map(p => p.trim()).length >= 3);
+      });
+      if(hasProgramTags){
+        statusLine.textContent = 'Select a grant profile first — staff roster entries have program tags that need a grant to filter against.';
+        return;
+      }
+    }
+
+    const roster = readRoster(categories);
+    const payEntries = readPayEntries();
+    const flatEntries = readEntries();
+
+    processedDocs = [];
+
+    // ---- 1. Staff pay entries: local split, no API call needed ----
+    payEntries.forEach(p => {
+      if(p.staffNameMissing || p.grossMissing){
+        processedDocs.push({
+          id: 'd' + (++docSeq),
+          label: `Pay entry #${p.idx}${p.staffName ? ' — ' + p.staffName : ''}`,
+          docType: 'paystub',
+          allocations: [],
+          confidence: 'Low',
+          reasoning: 'Missing staff name or gross amount — cannot compute category split.',
+          followup: `Hi, we're missing ${p.staffNameMissing ? 'the staff name' : 'the gross pay amount'} for pay entry #${p.idx}. Can you confirm so we can split it across categories?`,
+          ambiguous: false, excluded: false, needsRosterMatch: false
+        });
+        return;
+      }
+      const rule = roster.find(r => r.name.toLowerCase() === p.staffName.toLowerCase());
+      if(!rule){
+        processedDocs.push({
+          id: 'd' + (++docSeq),
+          label: `${p.staffName} — ${fmtMoney(p.gross)} (${p.date || 'no date'})`,
+          docType: 'paystub',
+          allocations: [],
+          confidence: 'Low',
+          reasoning: `No allocation rule found for "${p.staffName}" in the staff roster.`,
+          followup: null,
+          ambiguous: true,
+          ambiguousReason: `Add "${p.staffName}" to the staff roster (section 2) with a category split, then re-run.`,
+          excluded: false, needsRosterMatch: true, staffNameGuess: p.staffName, grossAmount: p.gross
+        });
+        return;
+      }
+      if(rule.splits.length === 0){
+        const activeProgram = getActiveGrantProgramCode();
+        if(rule.excludedSplits.length > 0){
+          // Rule exists, but every allocation belongs to a different program than the active grant.
+          processedDocs.push({
+            id: 'd' + (++docSeq),
+            label: `${p.staffName} (${rule.role || 'staff'}) — ${fmtMoney(p.gross)} gross, ${p.date || 'no date'}`,
+            docType: 'paystub',
+            allocations: [],
+            confidence: 'High',
+            reasoning: `All of ${p.staffName}'s roster allocations (${rule.excludedSplits.map(s => `${s.percent}% ${s.category}${s.program ? '–' + s.program : ''}`).join(', ')}) belong to a different program than the active grant${activeProgram ? ' (' + activeProgram + ')' : ''} — correctly excluded, nothing counted here.`,
+            followup: null, ambiguous: false,
+            excluded: true, excludeReason: 'All allocations belong to a different program — correctly excluded from this grant.',
+            needsRosterMatch: false
+          });
+        } else {
+          processedDocs.push({
+            id: 'd' + (++docSeq),
+            label: `${p.staffName} — ${fmtMoney(p.gross)} (${p.date || 'no date'})`,
+            docType: 'paystub',
+            allocations: [],
+            confidence: 'Low',
+            reasoning: `No allocation rule found for "${p.staffName}" in the staff roster.`,
+            followup: null,
+            ambiguous: true,
+            ambiguousReason: `Add "${p.staffName}" to the staff roster (section 2) with a category split, then re-run.`,
+            excluded: false, needsRosterMatch: true, staffNameGuess: p.staffName, grossAmount: p.gross
+          });
+        }
+        return;
+      }
+      const allocations = rule.splits.map(s => ({ category: s.category, amount: round2(p.gross * s.percent / 100), percent: s.percent }));
+      const excludedNote = rule.excludedSplits.length > 0
+        ? ` Excluded (other program): ${rule.excludedSplits.map(s => `${s.percent}% ${s.category}${s.program ? '–' + s.program : ''}`).join(', ')} across ${rule.excludedSplits.length} other allocation${rule.excludedSplits.length===1?'':'s'}.`
+        : '';
+      processedDocs.push({
+        id: 'd' + (++docSeq),
+        label: `${p.staffName} (${rule.role || 'staff'}) — ${fmtMoney(p.gross)} gross, ${p.date || 'no date'}`,
+        docType: 'paystub',
+        allocations,
+        confidence: 'High',
+        reasoning: `Split via roster rule for ${p.staffName}: ${rule.splits.map(s => `${s.percent}% ${s.category}`).join(', ')}.${excludedNote}`,
+        followup: null, ambiguous: false, excluded: false, needsRosterMatch: false
+      });
+    });
+
+    // ---- 2. Flat entries: local missing-field check, then batch AI call ----
+    const readyForAI = [];
+    flatEntries.forEach(entry => {
+      const missingFields = Object.keys(entry.missing).filter(k => entry.missing[k]);
+      if(missingFields.length > 0){
+        const desc = describeEntry(entry);
+        processedDocs.push({
+          id: 'd' + (++docSeq),
+          label: desc,
+          docType: 'other',
+          allocations: [],
+          confidence: 'Low',
+          reasoning: `Missing ${joinList(missingFields)}.`,
+          followup: buildFollowup(desc, missingFields, null, entry.purpose),
+          ambiguous: false, excluded: false, needsRosterMatch: false
+        });
+      } else {
+        readyForAI.push(entry);
+      }
+    });
+
+    let statusMsg = '';
+    if(readyForAI.length > 0){
+      runBtn.disabled = true;
+      runBtn.textContent = 'Categorizing…';
+      statusLine.textContent = `Asking Claude to review ${readyForAI.length} entr${readyForAI.length===1?'y':'ies'}…`;
+      try{
+        const out = await categorizeTextEntries(readyForAI, categories);
+        readyForAI.forEach((entry, i) => {
+          const match = out.find(r => r.index === i) || {};
+          const desc = describeEntry(entry);
+          if(match.irrelevant){
+            processedDocs.push({
+              id: 'd' + (++docSeq), label: desc, docType: match.docType || 'other', allocations: [],
+              confidence: 'High', reasoning: match.reasoning || 'Flagged as noise — no dollar tie to program spending.',
+              followup: null, ambiguous: false, excluded: true, excludeReason: match.reasoning || 'Recurring reminder or non-program item.', needsRosterMatch: false
+            });
+            return;
+          }
+          const confidence = match.confidence === 'High' ? 'High' : 'Low';
+          const ambiguous = !!match.ambiguous;
+          processedDocs.push({
+            id: 'd' + (++docSeq), label: desc, docType: match.docType || 'other',
+            allocations: (confidence === 'High' && match.category && !ambiguous) ? [{ category: match.category, amount: entry.amount, percent: 100 }] : [],
+            confidence, reasoning: match.reasoning || 'No reasoning returned — treat as unresolved.',
+            followup: confidence === 'Low' ? (match.followup || buildFollowup(desc, [], 'weak-match', entry.purpose)) : null,
+            ambiguous, ambiguousReason: ambiguous ? (match.reasoning || 'Could plausibly fit more than one category.') : null,
+            suggestedCategory: match.category || null,
+            grossAmount: entry.amount || null,
+            excluded: false, needsRosterMatch: false
+          });
+        });
+      } catch(err){
+        console.error(err);
+        statusLine.textContent = 'Something went wrong reaching Claude for the flat entries — check your connection and try again.';
+        runBtn.disabled = false; runBtn.textContent = 'Process documents';
+        return;
+      }
+    }
+
+    // ---- 3. Pending scanned files: one API call each ----
+    if(pendingFileDocs.length > 0){
+      runBtn.textContent = 'Reading scanned files…';
+      const rosterNames = roster.map(r => r.name);
+      for(const fileDoc of pendingFileDocs){
+        if(fileDoc.status === 'done') continue;
+        fileDoc.status = 'processing';
+        renderFileCardList();
+        try{
+          const result = await analyzeDocumentFile(fileDoc, categories, rosterNames);
+          fileDoc.status = 'done';
+          fileDoc.result = result;
+          if(result.irrelevant){
+            processedDocs.push({
+              id: 'd' + (++docSeq), label: fileDoc.fileName, docType: result.docType || 'other', allocations: [],
+              confidence: 'High', reasoning: result.reasoning || 'Flagged as noise.', followup: null,
+              ambiguous: false, excluded: true, excludeReason: result.reasoning || 'Recurring reminder or non-program item.', needsRosterMatch: false
+            });
+          } else if(result.docType === 'paystub' || result.docType === 'timesheet'){
+            const rule = roster.find(r => result.staffName && r.name.toLowerCase() === result.staffName.toLowerCase());
+            if(rule && rule.splits.length && result.amount){
+              const allocations = rule.splits.map(s => ({ category: s.category, amount: round2(result.amount * s.percent / 100), percent: s.percent }));
+              const excludedNote = rule.excludedSplits.length > 0
+                ? ` Excluded (other program): ${rule.excludedSplits.map(s => `${s.percent}% ${s.category}${s.program ? '–' + s.program : ''}`).join(', ')} across ${rule.excludedSplits.length} other allocation${rule.excludedSplits.length===1?'':'s'}.`
+                : '';
+              processedDocs.push({
+                id: 'd' + (++docSeq), label: `${fileDoc.fileName} — ${result.staffName}, ${fmtMoney(result.amount)}`,
+                docType: result.docType, allocations, confidence: 'High',
+                reasoning: `Read from scanned file, split via roster rule for ${result.staffName}.${excludedNote}`,
+                followup: null, ambiguous: false, excluded: false, needsRosterMatch: false
+              });
+            } else {
+              processedDocs.push({
+                id: 'd' + (++docSeq), label: `${fileDoc.fileName}${result.staffName ? ' — ' + result.staffName : ''}`,
+                docType: result.docType, allocations: [], confidence: 'Low',
+                reasoning: result.staffName ? `No roster rule found for "${result.staffName}".` : 'Could not confidently read a staff name from this file.',
+                followup: null, ambiguous: true,
+                ambiguousReason: result.staffName ? `Add "${result.staffName}" to the staff roster, then re-run.` : 'Resolve manually — staff name unclear from scan.',
+                needsRosterMatch: true, staffNameGuess: result.staffName, grossAmount: result.amount,
+                excluded: false
+              });
+            }
+          } else {
+            const confidence = result.confidence === 'High' ? 'High' : 'Low';
+            const ambiguous = !!result.ambiguous;
+            processedDocs.push({
+              id: 'd' + (++docSeq), label: `${fileDoc.fileName}${result.vendor ? ' — ' + result.vendor : ''}${result.amount ? ', ' + fmtMoney(result.amount) : ''}`,
+              docType: result.docType || 'other',
+              allocations: (confidence === 'High' && result.category && result.amount && !ambiguous) ? [{ category: result.category, amount: result.amount, percent: 100 }] : [],
+              confidence, reasoning: result.reasoning || 'No reasoning returned.',
+              followup: confidence === 'Low' ? result.followup : null,
+              ambiguous, ambiguousReason: ambiguous ? result.reasoning : null,
+              suggestedCategory: result.category || null,
+              grossAmount: result.amount || null,
+              excluded: false, needsRosterMatch: false
+            });
+          }
+        } catch(err){
+          console.error(err);
+          fileDoc.status = 'error';
+          statusMsg = ` Note: ${fileDoc.fileName} failed to process — check console and re-run.`;
+        }
+        renderFileCardList();
+      }
+    }
+
+    runBtn.disabled = false;
+    runBtn.textContent = 'Process documents';
+
+    // ---- Build/refresh category workflow state ----
+    categories.forEach(c => {
+      if(!categoryState[c.name]) categoryState[c.name] = { stage: 'pending', manualStatus: null, narrativeText: '' };
+    });
+
+    renderAll(categories);
+    const flaggedCount = processedDocs.filter(d => d.confidence === 'Low' && !d.excluded).length;
+    statusLine.textContent = `${processedDocs.length} documents processed · ${flaggedCount} flagged for follow-up.${statusMsg}`;
+  });
+
+  // ---------- Rendering ----------
+
+  function renderAll(categories){
+    renderReconciliation(categories);
+    renderLedger();
+    renderAmbiguousQueue(categories);
+    renderFollowupQueue();
+    renderExcludedBin();
+    renderNarratives(categories);
+  }
+
+  function computeReconciliation(categories){
+    return categories.map(cat => {
+      const contributingDocs = processedDocs.filter(d => !d.excluded && d.allocations.some(a => a.category === cat.name));
+      const traced = round2(contributingDocs.reduce((sum, d) =>
+        sum + d.allocations.filter(a => a.category === cat.name).reduce((s,a) => s + a.amount, 0), 0));
+      const gap = round2(cat.statedTotal - traced);
+      const state = categoryState[cat.name] || (categoryState[cat.name] = { stage: 'pending', manualStatus: null, narrativeText: '' });
+      let status;
+      if(state.manualStatus === 'needs_verification') status = 'verify';
+      else if(Math.abs(gap) < 0.01) status = 'matched';
+      else status = 'gap';
+      const docTypes = [...new Set(contributingDocs.map(d => d.docType))];
+      return { cat, traced, gap, status, docs: contributingDocs, docTypes, state };
+    });
+  }
+
+  function renderReconciliation(categories){
+    categories = readDefinitions(); // always read the grid live — stated totals typed after processing must count immediately
+    categories.forEach(c => { if(!categoryState[c.name]) categoryState[c.name] = { stage: 'pending', manualStatus: null, narrativeText: '' }; });
+    const rows = computeReconciliation(categories);
+    const body = document.getElementById('reconBody');
+    body.innerHTML = '';
+    rows.forEach(r => {
+      const tr = document.createElement('tr');
+      const statusLabel = { matched: 'Matched', gap: 'Gap flagged', verify: 'Needs verification' }[r.status];
+      const stageLabel = { pending: 'Pending', approved: 'Approved', narrative_drafted: 'Narrative drafted', signed_off: 'Signed off' }[r.state.stage];
+      tr.innerHTML = `
+        <td class="recon-cat">${esc(r.cat.name)}</td>
+        <td class="recon-amt">${fmtMoney(r.cat.statedTotal)}</td>
+        <td class="recon-amt">${fmtMoney(r.traced)}</td>
+        <td class="recon-amt recon-gap ${Math.abs(r.gap) < 0.01 ? 'zero' : 'pos'}">${r.gap > 0 ? fmtMoney(r.gap) : (r.gap < 0 ? '+' + fmtMoney(-r.gap) : '$0.00')}</td>
+        <td>
+          <span class="status-pill ${r.status}">${statusLabel}</span><br>
+          <button type="button" class="hint-link" data-verify="${esc(r.cat.name)}" style="margin-top:6px;">
+            ${r.state.manualStatus === 'needs_verification' ? 'clear override' : 'mark needs verification'}
+          </button>
+        </td>
+        <td>
+          <span class="stage-label ${r.state.stage}">${stageLabel}</span>
+          <div class="stage-track">
+            <button type="button" class="stage-btn" data-approve="${esc(r.cat.name)}" ${r.state.stage !== 'pending' ? 'disabled' : ''}>Approve</button>
+            <button type="button" class="stage-btn" data-draft="${esc(r.cat.name)}" ${r.state.stage !== 'approved' ? 'disabled' : ''}>Draft narrative</button>
+            <button type="button" class="stage-btn" data-signoff="${esc(r.cat.name)}" ${r.state.stage !== 'narrative_drafted' ? 'disabled' : ''}>Sign off</button>
+            <button type="button" class="stage-btn" data-reopen="${esc(r.cat.name)}" ${r.state.stage !== 'signed_off' ? 'disabled' : ''}>Reopen</button>
+          </div>
+        </td>
+      `;
+      body.appendChild(tr);
+    });
+
+    body.querySelectorAll('[data-verify]').forEach(btn => btn.addEventListener('click', () => {
+      const name = btn.dataset.verify;
+      categoryState[name].manualStatus = categoryState[name].manualStatus === 'needs_verification' ? null : 'needs_verification';
+      renderReconciliation(categories);
+    }));
+    body.querySelectorAll('[data-approve]').forEach(btn => btn.addEventListener('click', () => {
+      categoryState[btn.dataset.approve].stage = 'approved';
+      renderReconciliation(categories); renderNarratives(categories);
+    }));
+    body.querySelectorAll('[data-draft]').forEach(btn => btn.addEventListener('click', async () => {
+      const name = btn.dataset.draft;
+      const freshCats = readDefinitions(); // never draft from a stale snapshot
+      const cat = freshCats.find(c => c.name === name);
+      const recon = computeReconciliation(freshCats).find(r => r.cat.name === name);
+      btn.disabled = true; btn.textContent = 'Drafting…';
+      try{
+        const invoiceNum = document.getElementById('metaInvoice').value.trim();
+        const period = document.getElementById('metaPeriod').value.trim();
+        const text = await draftNarrative(cat, recon.docTypes.filter(t => t), invoiceNum, period, recon.traced);
+        categoryState[name].narrativeText = text;
+        categoryState[name].stage = 'narrative_drafted';
+      } catch(err){
+        console.error(err);
+        statusLine.textContent = `Couldn't draft the narrative for ${name} — try again.`;
+      }
+      renderReconciliation(categories); renderNarratives(categories);
+    }));
+    body.querySelectorAll('[data-signoff]').forEach(btn => btn.addEventListener('click', () => {
+      categoryState[btn.dataset.signoff].stage = 'signed_off';
+      renderReconciliation(categories); renderNarratives(categories);
+    }));
+    body.querySelectorAll('[data-reopen]').forEach(btn => btn.addEventListener('click', () => {
+      categoryState[btn.dataset.reopen].stage = 'narrative_drafted';
+      renderReconciliation(categories); renderNarratives(categories);
+    }));
+
+    document.getElementById('reconSection').style.display = 'block';
+    document.getElementById('reconCount').textContent = `${categories.length} categories`;
+  }
+
+  function renderLedger(){
+    const body = document.getElementById('resultsBody');
+    body.innerHTML = '';
+    const visible = processedDocs.filter(d => !d.excluded);
+    visible.forEach(d => {
+      const tr = document.createElement('tr');
+      tr.className = d.confidence === 'Low' || d.ambiguous ? 'flagged' : 'clear';
+      const typeBadge = `<span class="doctype-badge">${esc(d.docType || 'other')}</span>`;
+      let catCell;
+      if(d.allocations.length > 1){
+        catCell = d.allocations.map(a => `${esc(a.category)}: ${fmtMoney(a.amount)} (${a.percent}%)`).join('<br>') +
+          `<div class="shared-note">Shared source — also appears in ${d.allocations.length - 1} other categor${d.allocations.length===2?'y':'ies'}.</div>`;
+      } else if(d.allocations.length === 1){
+        catCell = `${esc(d.allocations[0].category)}: ${fmtMoney(d.allocations[0].amount)}`;
+      } else if(d.ambiguous){
+        catCell = `<em>In ambiguous queue</em>`;
+      } else {
+        catCell = `<em>Needs info</em>`;
+      }
+      tr.innerHTML = `
+        <td class="col-entry">${typeBadge}<br>${esc(d.label)}</td>
+        <td class="col-cat">${catCell}</td>
+        <td><span class="badge ${d.confidence === 'High' ? 'high' : 'low'}">${d.confidence}</span></td>
+        <td class="col-note">${esc(d.reasoning || '')}</td>
+        <td class="col-followup">${d.followup ? esc(d.followup) : '—'}</td>
+      `;
+      body.appendChild(tr);
+    });
+    document.getElementById('resultsCount').textContent = `${visible.length} documents`;
+    document.getElementById('resultsSection').style.display = 'block';
+  }
+
+  function renderAmbiguousQueue(categories){
+    const section = document.getElementById('ambigSection');
+    const body = document.getElementById('ambigBody');
+    body.innerHTML = '';
+    const ambiguous = processedDocs.filter(d => d.ambiguous && !d.excluded);
+    if(ambiguous.length === 0){ section.style.display = 'none'; return; }
+
+    ambiguous.forEach(d => {
+      const card = document.createElement('div');
+      card.className = 'ambig-card';
+      const options = categories.map(c => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('');
+      card.innerHTML = `
+        <div class="a-tag">${esc((d.docType || 'DOCUMENT').toUpperCase())} — ${esc(d.label)}</div>
+        <div class="a-reason">${esc(d.ambiguousReason || d.reasoning || 'Needs a human decision.')}${d.suggestedCategory ? ` Suggested: <strong>${esc(d.suggestedCategory)}</strong>.` : ''}</div>
+        <div class="a-actions">
+          ${d.needsRosterMatch ? `<span class="empty-note" style="padding:0;">Add "${esc(d.staffNameGuess || 'this staff member')}" to the roster, then re-run.</span>` :
+          `<select data-assign="${d.id}"><option value="">Assign a category…</option>${options}</select>
+           <button type="button" class="ghost" data-confirm-assign="${d.id}" style="padding:6px 10px;font-size:11.5px;">Assign</button>`}
+        </div>
+      `;
+      body.appendChild(card);
+    });
+
+    body.querySelectorAll('[data-confirm-assign]').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.confirmAssign;
+      const select = body.querySelector(`select[data-assign="${id}"]`);
+      const chosen = select.value;
+      if(!chosen) return;
+      const doc = processedDocs.find(d => d.id === id);
+      const amt = doc.grossAmount || (doc.allocations[0] && doc.allocations[0].amount) || 0;
+      doc.allocations = [{ category: chosen, amount: amt || 0, percent: 100 }];
+      doc.ambiguous = false;
+      if(amt){
+        doc.confidence = 'High';
+        doc.reasoning = `Manually assigned to ${chosen} by reviewer.`;
+      } else {
+        // No dollar amount could be recovered — never let a $0 line quietly look resolved.
+        doc.confidence = 'Low';
+        doc.reasoning = `Manually assigned to ${chosen} by reviewer — but no dollar amount could be read from this document, so it contributes $0.00 until corrected.`;
+        doc.followup = `What is the dollar amount for "${doc.label}"? It could not be read from the document.`;
+      }
+      renderAll(categories);
+    }));
+
+    section.style.display = 'block';
+  }
+
+  function renderFollowupQueue(){
+    const section = document.getElementById('queueSection');
+    const body = document.getElementById('queueBody');
+    body.innerHTML = '';
+    const flagged = processedDocs.filter(d => d.followup && !d.excluded);
+    if(flagged.length === 0){ section.style.display = 'none'; return; }
+    flagged.forEach(d => {
+      const ticket = document.createElement('div');
+      ticket.className = 'ticket';
+      const qId = 'q_' + Math.random().toString(36).slice(2,9);
+      ticket.innerHTML = `
+        <div class="ticket-body">
+          <div class="ticket-tag">DOC: ${esc(d.label.slice(0,60))}${d.label.length>60?'…':''}</div>
+          <div class="ticket-q" id="${qId}">${esc(d.followup)}</div>
+        </div>
+        <button class="ticket-copy" data-target="${qId}">Copy</button>
+      `;
+      body.appendChild(ticket);
+    });
+    body.querySelectorAll('.ticket-copy').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const text = document.getElementById(btn.dataset.target).textContent;
+        navigator.clipboard.writeText(text).then(() => {
+          const original = btn.textContent;
+          btn.textContent = 'Copied';
+          setTimeout(() => { btn.textContent = original; }, 1200);
+        });
+      });
+    });
+    section.style.display = 'block';
+  }
+
+  function renderExcludedBin(){
+    const bin = document.getElementById('excludedBin');
+    const body = document.getElementById('excludedBody');
+    body.innerHTML = '';
+    const excluded = processedDocs.filter(d => d.excluded);
+    document.getElementById('excludedCount').textContent = excluded.length;
+    if(excluded.length === 0){ bin.style.display = 'none'; return; }
+    excluded.forEach(d => {
+      const row = document.createElement('div');
+      const isPii = d.docType === 'blocked_pii' || (d.excludeReason && d.excludeReason.toLowerCase().includes('client roster'));
+      row.className = 'excluded-row' + (isPii ? ' pii-blocked' : '');
+      row.innerHTML = `
+        <span class="e-desc">${esc(d.label)}</span>
+        <span class="e-reason">${esc(d.excludeReason || 'Flagged as noise')}</span>
+        ${isPii ? '<span class="e-final">Blocked — fix the source file and re-upload</span>' : `<button type="button" class="restore-btn" data-restore="${d.id}">Restore</button>`}
+      `;
+      body.appendChild(row);
+    });
+    body.querySelectorAll('[data-restore]').forEach(btn => btn.addEventListener('click', () => {
+      const doc = processedDocs.find(d => d.id === btn.dataset.restore);
+      doc.excluded = false;
+      doc.ambiguous = true;
+      doc.ambiguousReason = 'Restored from excluded bin — assign a category manually.';
+      renderAll(readDefinitions());
+    }));
+    bin.style.display = 'block';
+  }
+
+  function renderNarratives(categories){
+    categories = readDefinitions(); // always read the grid live
+    categories.forEach(c => { if(!categoryState[c.name]) categoryState[c.name] = { stage: 'pending', manualStatus: null, narrativeText: '' }; });
+    const section = document.getElementById('narrativeSection');
+    const body = document.getElementById('narrativeBody');
+    body.innerHTML = '';
+    const relevant = categories.filter(c => categoryState[c.name] && categoryState[c.name].stage !== 'pending');
+    if(relevant.length === 0){ section.style.display = 'none'; return; }
+
+    relevant.forEach(c => {
+      const state = categoryState[c.name];
+      const card = document.createElement('div');
+      card.className = 'narrative-card';
+      const taId = 'ta_' + c.name.replace(/[^a-z0-9]/gi,'_');
+      card.innerHTML = `
+        <h4>${esc(c.name)}</h4>
+        ${state.narrativeText ? `<textarea id="${taId}" ${state.stage === 'signed_off' ? 'disabled' : ''}>${esc(state.narrativeText)}</textarea>` : `<div class="empty-note">Approved — not drafted yet. Click "Draft narrative" in the reconciliation table above.</div>`}
+        <div class="narrative-actions">
+          ${state.stage === 'signed_off' ? `<span class="narrative-status">Signed off — locked for submission.</span>` : ''}
+          ${state.narrativeText && state.stage !== 'signed_off' ? `<button type="button" class="ghost" data-save="${esc(c.name)}" style="padding:6px 12px;font-size:11.5px;">Save edits</button>` : ''}
+        </div>
+      `;
+      body.appendChild(card);
+    });
+
+    body.querySelectorAll('[data-save]').forEach(btn => btn.addEventListener('click', () => {
+      const name = btn.dataset.save;
+      const taId = 'ta_' + name.replace(/[^a-z0-9]/gi,'_');
+      categoryState[name].narrativeText = document.getElementById(taId).value;
+      btn.textContent = 'Saved';
+      setTimeout(() => { btn.textContent = 'Save edits'; }, 1200);
+    }));
+
+    section.style.display = 'block';
+  }
+
+})();
+</script>
+</body>
+</html>
